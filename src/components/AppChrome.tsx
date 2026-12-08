@@ -55,9 +55,9 @@ export function AppChrome() {
       )}
 
       {/* Floating Pill Mini-Player + Bottom Pill Navigation Bar (Mochy Signature Chrome) */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-lg flex flex-col gap-2.5 pointer-events-none">
+      <div className="fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-16px)] sm:w-[calc(100%-24px)] max-w-lg flex flex-col gap-2 pointer-events-none">
         {currentTrack && (
-          <div className="pointer-events-auto relative overflow-hidden rounded-full bg-[#050505]/95 border border-white/12 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.9)] px-3 py-2 flex items-center gap-3">
+          <div className="pointer-events-auto relative overflow-hidden rounded-full bg-[#050505]/95 border border-white/12 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.9)] px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
             {/* Subtle bottom buffered + playback progress bar inside pill */}
             <div className="absolute bottom-0 left-5 right-5 h-[2px] bg-white/10 rounded-full overflow-hidden">
               <div
@@ -74,19 +74,19 @@ export function AppChrome() {
 
             <button
               onClick={() => setPlayerExpanded(true)}
-              className="flex items-center gap-3 flex-1 min-w-0 text-left"
+              className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 text-left"
             >
               <img
                 src={currentTrack.coverUrl || '/placeholder-cover.svg'}
                 alt={currentTrack.title}
-                className="w-11 h-11 rounded-full object-cover bg-zinc-800 shrink-0"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover bg-zinc-800 shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-white truncate">
+                <p className="text-[13px] sm:text-sm font-semibold text-white truncate leading-tight">
                   {currentTrack.title}
                 </p>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <p className="text-xs text-zinc-400 truncate">
+                <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
+                  <p className="text-[11px] sm:text-xs text-zinc-400 truncate">
                     {isStreamLoading
                       ? `${
                           networkStats.status === 'connecting'
@@ -101,14 +101,11 @@ export function AppChrome() {
                       ? networkStats.errorMessage || 'Stream error'
                       : currentTrack.artist}
                   </p>
-                  <div className="sm:hidden shrink-0">
-                    <NetworkMeter variant="pill" />
-                  </div>
                 </div>
               </div>
             </button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <div className="hidden sm:flex">
                 <NetworkMeter variant="pill" />
               </div>
@@ -124,7 +121,7 @@ export function AppChrome() {
               )}
               <button
                 onClick={togglePlay}
-                className="p-2.5 rounded-full bg-white text-black hover:scale-105 transition relative"
+                className="p-2.5 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition relative"
                 title={
                   isStreamLoading
                     ? 'Buffering... tap to cancel/pause'
@@ -143,7 +140,7 @@ export function AppChrome() {
               </button>
               <button
                 onClick={handleNext}
-                className="p-2 rounded-full text-zinc-300 hover:text-white transition"
+                className="p-2 rounded-full text-zinc-300 hover:text-white active:scale-95 transition"
                 title="Next"
               >
                 <SkipForward className="w-4 h-4 fill-current" />
@@ -152,8 +149,8 @@ export function AppChrome() {
           </div>
         )}
 
-        {/* 64px Floating Stadium Bottom Nav */}
-        <nav className="pointer-events-auto h-16 rounded-full bg-[#050505]/95 border border-white/12 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.9)] px-3 flex items-center justify-around">
+        {/* Floating Stadium Bottom Nav */}
+        <nav className="pointer-events-auto h-14 sm:h-16 rounded-full bg-[#050505]/95 border border-white/12 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.9)] px-1.5 sm:px-3 flex items-center justify-around">
           {navItems.map((item) => {
             const selected = activeTab === item.id;
             return (
@@ -165,7 +162,7 @@ export function AppChrome() {
                   }
                   setActiveTab(item.id);
                 }}
-                className={`flex flex-col items-center justify-center gap-0.5 px-4 py-1.5 rounded-full transition ${
+                className={`flex flex-col items-center justify-center gap-0.5 px-3 sm:px-4 py-1.5 rounded-full transition active:scale-95 ${
                   selected
                     ? 'text-white'
                     : 'text-zinc-400/75 hover:text-zinc-200'

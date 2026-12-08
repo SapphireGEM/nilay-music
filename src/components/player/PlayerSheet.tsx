@@ -64,7 +64,7 @@ export function PlayerSheet() {
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#000000] text-white flex flex-col overflow-hidden animate-[fadeIn_0.2s_ease-out]">
+    <div className="fixed inset-0 h-[100dvh] z-50 bg-[#000000] text-white flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-[fadeIn_0.2s_ease-out]">
       {/* Ambient Blurred Cover Backdrop (hidden in pure #000000 AMOLED mode) */}
       {!customisation.pureBlack && currentTrack?.coverUrl && (
         <div
@@ -77,17 +77,101 @@ export function PlayerSheet() {
       )}
 
       {/* Top Player Bar */}
-      <header className="relative z-10 flex items-center justify-between gap-2 px-4 sm:px-6 pt-4 pb-2 max-w-5xl w-full mx-auto">
-        <button
-          onClick={() => setPlayerExpanded(false)}
-          className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
-          title="Collapse Player"
-        >
-          <ChevronDown className="w-5 h-5" />
-        </button>
+      <header className="relative z-10 flex flex-col gap-2 px-3 sm:px-6 pt-3 sm:pt-4 pb-2 max-w-5xl w-full mx-auto shrink-0">
+        <div className="flex items-center justify-between gap-2 w-full">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setPlayerExpanded(false)}
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+              title="Collapse Player"
+            >
+              <ChevronDown className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => setShowStylePicker(true)}
+              className="sm:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium transition"
+              title="Player Style"
+            >
+              <Layers className="w-3.5 h-3.5 text-pink-400" />
+              <span className="max-w-[90px] truncate">{currentStyleMeta?.name || 'Flagship'}</span>
+            </button>
+          </div>
 
-        {/* Mochy Pages Pill */}
-        <div className="flex items-center bg-white/10 backdrop-blur-md rounded-full p-1 border border-white/10">
+          {/* Desktop Mochy Pages Pill */}
+          <div className="hidden sm:flex items-center bg-white/10 backdrop-blur-md rounded-full p-1 border border-white/10">
+            {(
+              [
+                { id: 'player', label: 'Player' },
+                { id: 'lyrics', label: 'Lyrics' },
+                { id: 'queue', label: 'Queue' },
+                { id: 'signal', label: 'Signal' },
+              ] as Array<{ id: PlayerPage; label: string }>
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActivePage(tab.id)}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                  activePage === tab.id
+                    ? 'bg-white text-black shadow'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Studio Style / Jam / Sleep / FX */}
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setShowStylePicker(true)}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium transition"
+              title="Player Studio (Switch Style)"
+            >
+              <Layers className="w-3.5 h-3.5 text-pink-400" />
+              <span>{currentStyleMeta?.name || 'Flagship'}</span>
+            </button>
+
+            <button
+              onClick={() => setShowJamModal(true)}
+              className={`p-2 rounded-full transition ${
+                jamRoom
+                  ? 'bg-emerald-500/25 text-emerald-300'
+                  : 'bg-white/10 hover:bg-white/20 text-white'
+              }`}
+              title="Listen Together (Jam)"
+            >
+              <Radio className={`w-4 h-4 ${jamRoom ? 'animate-pulse' : ''}`} />
+            </button>
+
+            <button
+              onClick={() => setShowSleepMenu(true)}
+              className={`p-2 rounded-full transition ${
+                sleepRemainingSec !== null || sleepEndOfTrack
+                  ? 'bg-pink-500/30 text-pink-300'
+                  : 'bg-white/10 hover:bg-white/20 text-white'
+              }`}
+              title="Sleep Timer"
+            >
+              <Clock className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => {
+                setPlayerExpanded(false);
+                setActiveTab('settings');
+                setSettingsPage('audio_fx');
+              }}
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+              title="Open Audio Lab FX"
+            >
+              <Sliders className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Full-Width Page Switcher Pill */}
+        <div className="flex sm:hidden items-center justify-between bg-white/10 backdrop-blur-md rounded-full p-1 border border-white/10 w-full">
           {(
             [
               { id: 'player', label: 'Player' },
@@ -99,7 +183,7 @@ export function PlayerSheet() {
             <button
               key={tab.id}
               onClick={() => setActivePage(tab.id)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+              className={`flex-1 py-1.5 rounded-full text-xs font-semibold transition ${
                 activePage === tab.id
                   ? 'bg-white text-black shadow'
                   : 'text-zinc-300 hover:text-white'
@@ -109,65 +193,10 @@ export function PlayerSheet() {
             </button>
           ))}
         </div>
-
-        {/* Studio Style / Sleep / FX */}
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setShowStylePicker(true)}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-medium transition"
-            title="Player Studio (Switch Style)"
-          >
-            <Layers className="w-3.5 h-3.5 text-pink-400" />
-            <span>{currentStyleMeta?.name || 'Flagship'}</span>
-          </button>
-          <button
-            onClick={() => setShowStylePicker(true)}
-            className="sm:hidden p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
-            title="Player Style"
-          >
-            <Layers className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={() => setShowJamModal(true)}
-            className={`p-2 rounded-full transition ${
-              jamRoom
-                ? 'bg-emerald-500/25 text-emerald-300'
-                : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-            title="Listen Together (Jam)"
-          >
-            <Radio className={`w-4 h-4 ${jamRoom ? 'animate-pulse' : ''}`} />
-          </button>
-
-          <button
-            onClick={() => setShowSleepMenu(true)}
-            className={`p-2 rounded-full transition ${
-              sleepRemainingSec !== null || sleepEndOfTrack
-                ? 'bg-pink-500/30 text-pink-300'
-                : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-            title="Sleep Timer"
-          >
-            <Clock className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={() => {
-              setPlayerExpanded(false);
-              setActiveTab('settings');
-              setSettingsPage('audio_fx');
-            }}
-            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
-            title="Open Audio Lab FX"
-          >
-            <Sliders className="w-4 h-4" />
-          </button>
-        </div>
       </header>
 
       {/* Main Content Stage */}
-      <div className="relative z-10 flex-1 min-h-0 px-4 sm:px-6 pb-6 max-w-5xl w-full mx-auto overflow-y-auto">
+      <div className="relative z-10 flex-1 min-h-0 px-3 sm:px-6 pb-3 sm:pb-6 max-w-5xl w-full mx-auto overflow-y-auto">
         {activePage === 'lyrics' && <LyricsPanel />}
         {activePage === 'queue' && <QueuePanel />}
         {activePage === 'signal' && <SignalPathPanel />}

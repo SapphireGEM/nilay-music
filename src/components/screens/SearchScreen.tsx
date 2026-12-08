@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMochy } from '@/context/MochyContext';
 import { formatTime, getCoverRadiusClass } from '@/components/MochyIcons';
+import { NetworkMeter } from '@/components/NetworkMeter';
 import { Track } from '@/types/music';
 
 const GENRE_CARDS = [
@@ -83,10 +84,13 @@ export function SearchScreen({
   const radius = getCoverRadiusClass(customisation.coverRounding);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 pt-6 pb-44 space-y-6">
-      <h1 className="text-3xl font-extrabold tracking-tight text-white">
-        Search
-      </h1>
+    <div className="max-w-4xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          Search
+        </h1>
+        <NetworkMeter variant="pill" />
+      </div>
 
       {/* Search Bar */}
       <form
@@ -119,12 +123,12 @@ export function SearchScreen({
       </form>
 
       {/* Scope Toggle */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {(['online', 'local'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setScope(tab)}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition ${
+            className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold capitalize shrink-0 transition ${
               scope === tab
                 ? 'bg-white text-black'
                 : 'bg-white/5 text-zinc-400 hover:text-white'

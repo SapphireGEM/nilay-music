@@ -72,7 +72,7 @@ export function SettingsScreen() {
 
   if (settingsPage === 'customisation') {
     return (
-      <div className="max-w-3xl mx-auto px-4 pt-6 pb-44 space-y-6">
+      <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
         <button
           onClick={() => setSettingsPage('root')}
           className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -372,7 +372,7 @@ export function SettingsScreen() {
 
   if (settingsPage === 'playback') {
     return (
-      <div className="max-w-3xl mx-auto px-4 pt-6 pb-44 space-y-6">
+      <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
         <button
           onClick={() => setSettingsPage('root')}
           className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -480,7 +480,7 @@ export function SettingsScreen() {
 
   if (settingsPage === 'import_backup') {
     return (
-      <div className="max-w-3xl mx-auto px-4 pt-6 pb-44 space-y-6">
+      <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
         <button
           onClick={() => setSettingsPage('root')}
           className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -546,7 +546,7 @@ export function SettingsScreen() {
 
   if (settingsPage === 'about') {
     return (
-      <div className="max-w-3xl mx-auto px-4 pt-6 pb-44 space-y-6">
+      <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
         <button
           onClick={() => setSettingsPage('root')}
           className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -618,9 +618,9 @@ export function SettingsScreen() {
     {
       id: 'playback',
       title: 'Playback & Appearance',
-      subtitle: 'Autoplay, Pure Black OLED surface',
+      subtitle: 'Autoplay, Streaming Quality (96k–320k), Pure Black OLED',
       icon: <PlayCircle className="w-5 h-5 text-sky-400" />,
-      keywords: 'autoplay pure black oled dark',
+      keywords: 'autoplay quality 96k 160k 320k data saver pure black oled dark',
     },
     {
       id: 'recap',
@@ -662,7 +662,7 @@ export function SettingsScreen() {
     : categories;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 pt-6 pb-44 space-y-6">
+    <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
       {/* Mochy Settings Header */}
       <div className="space-y-1">
         <MochyMarkIcon className="w-8 h-8 text-white" />

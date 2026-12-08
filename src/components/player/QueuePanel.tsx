@@ -103,7 +103,7 @@ export function QueuePanel() {
                     </p>
                   </div>
                 </button>
-                <span className="text-[11px] font-mono text-zinc-500">
+                <span className="text-[11px] font-mono text-zinc-500 hidden sm:inline">
                   {formatTime(track.duration)}
                 </span>
                 <div className="flex items-center gap-0.5">

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Bricolage_Grotesque,
   Geist,
@@ -63,6 +63,13 @@ export const metadata: Metadata = {
   description: "NILAY Music — Full-featured web music player & Audio Lab",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#000000",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -73,7 +80,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${spaceGrotesk.variable} ${bricolage.variable} ${syne.variable} ${playfair.variable} ${jetbrainsMono.variable} ${unbounded.variable} h-full antialiased dark`}
     >
-      <body className="min-h-full bg-[#000000] text-white flex flex-col">
+      <body className="min-h-full bg-[#000000] text-white flex flex-col overflow-x-hidden">
         {children}
       </body>
     </html>

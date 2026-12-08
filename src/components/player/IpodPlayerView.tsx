@@ -91,9 +91,9 @@ export function IpodPlayerView({ onExit }: { onExit: () => void }) {
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="flex flex-col items-center justify-center py-2 select-none">
+    <div className="flex flex-col items-center justify-center py-1 sm:py-2 select-none">
       {/* iPod Classic Shell */}
-      <div className="w-[315px] sm:w-[340px] rounded-[38px] bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)] border border-white/70 text-zinc-900">
+      <div className="w-full max-w-[315px] sm:max-w-[340px] rounded-[36px] bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400 p-4 sm:p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)] border border-white/70 text-zinc-900">
         {/* LCD Screen */}
         <div className="bg-gradient-to-b from-sky-50 to-slate-200 rounded-xl border-[5px] border-zinc-900 p-3 h-[225px] flex flex-col justify-between shadow-inner overflow-hidden">
           {/* LCD Top Status Bar */}
@@ -258,7 +258,7 @@ export function IpodPlayerView({ onExit }: { onExit: () => void }) {
         </div>
 
         {/* Click Wheel */}
-        <div className="mt-7 mb-2 flex justify-center">
+        <div className="mt-5 sm:mt-7 mb-1 sm:mb-2 flex justify-center">
           <div className="relative w-48 h-48 rounded-full bg-white shadow-inner border border-zinc-300 flex items-center justify-center">
             <button
               onClick={handleMenuButton}

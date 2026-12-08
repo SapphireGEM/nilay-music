@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useMochy } from '@/context/MochyContext';
 import { formatTime, getCoverRadiusClass } from '@/components/MochyIcons';
+import { NetworkMeter } from '@/components/NetworkMeter';
 import { Playlist, Track } from '@/types/music';
 
 type LibTab = 'liked' | 'playlists' | 'local' | 'history';
@@ -123,7 +124,7 @@ export function LibraryScreen() {
 
   if (livePlaylist) {
     return (
-      <div className="max-w-4xl mx-auto px-4 pt-6 pb-44 space-y-6">
+      <div className="max-w-4xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
         <button
           onClick={() => setSelectedPlaylist(null)}
           className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -131,7 +132,7 @@ export function LibraryScreen() {
           <ArrowLeft className="w-4 h-4" /> Back to Library
         </button>
 
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 bg-white/5 border border-white/10 rounded-3xl p-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 bg-white/5 border border-white/10 rounded-3xl p-4 sm:p-6">
           <div>
             <span className="text-[10px] uppercase tracking-[0.2em] text-pink-400 font-semibold">
               Playlist
@@ -186,12 +187,15 @@ export function LibraryScreen() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 pt-6 pb-44 space-y-6">
+    <div className="max-w-4xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white">
-          Your Library
-        </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Your Library
+          </h1>
+          <NetworkMeter variant="pill" />
+        </div>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <input
             ref={fileInputRef}
             type="file"
@@ -205,13 +209,13 @@ export function LibraryScreen() {
           />
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition"
+            className="flex-1 sm:flex-initial justify-center flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition"
           >
-            <FolderOpen className="w-4 h-4 text-pink-400" /> Import Local Audio
+            <FolderOpen className="w-4 h-4 text-pink-400" /> Import Local
           </button>
           <button
             onClick={() => setShowCreate((v) => !v)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-pink-500 hover:bg-pink-400 text-white text-xs font-semibold transition"
+            className="flex-1 sm:flex-initial justify-center flex items-center gap-1.5 px-3 py-2 rounded-full bg-pink-500 hover:bg-pink-400 text-white text-xs font-semibold transition"
           >
             <Plus className="w-4 h-4" /> New Playlist
           </button>

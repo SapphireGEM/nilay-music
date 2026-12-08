@@ -96,40 +96,40 @@ function TransportBar({ compact = false }: { compact?: boolean }) {
           </button>
         )}
 
-        <div className="flex items-center gap-4 sm:gap-6 mx-auto">
+        <div className="flex items-center gap-3 sm:gap-6 mx-auto">
           <button
             onClick={handlePrev}
-            className="p-2 text-zinc-200 hover:text-white transition"
+            className="p-2 text-zinc-200 hover:text-white active:scale-95 transition"
             title="Previous"
           >
-            <SkipBack className="w-6 h-6 fill-current" />
+            <SkipBack className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
           </button>
 
           <button
             onClick={togglePlay}
-            className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition"
+            className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white text-black flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition"
             title={isStreamLoading ? 'Buffering... tap to pause' : 'Play / Pause'}
           >
             {isStreamLoading ? (
-              <Loader2 className="w-7 h-7 animate-spin" />
+              <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin" />
             ) : isPlaying ? (
-              <Pause className="w-7 h-7 fill-current" />
+              <Pause className="w-6 h-6 sm:w-7 sm:h-7 fill-current" />
             ) : (
-              <Play className="w-7 h-7 fill-current ml-0.5" />
+              <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-current ml-0.5" />
             )}
           </button>
 
           <button
             onClick={handleNext}
-            className="p-2 text-zinc-200 hover:text-white transition"
+            className="p-2 text-zinc-200 hover:text-white active:scale-95 transition"
             title="Next"
           >
-            <SkipForward className="w-6 h-6 fill-current" />
+            <SkipForward className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
           </button>
         </div>
 
         {!compact && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 sm:gap-1">
             <button
               onClick={cycleRepeat}
               className={`p-2 rounded-full transition ${
@@ -175,10 +175,10 @@ export function FlagshipView() {
   const radius = getCoverRadiusClass(customisation.coverRounding);
 
   return (
-    <div className="flex flex-col items-center justify-between h-full max-w-md mx-auto w-full py-2">
+    <div className="flex flex-col items-center justify-between h-full max-w-md mx-auto w-full py-1 sm:py-2">
       <div className="my-auto flex flex-col items-center w-full">
         <div
-          className={`w-64 h-64 sm:w-72 sm:h-72 ${radius} overflow-hidden bg-zinc-900 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] transition-transform duration-500 ${
+          className={`w-52 h-52 min-[380px]:w-60 min-[380px]:h-60 sm:w-72 sm:h-72 ${radius} overflow-hidden bg-zinc-900 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] transition-transform duration-500 ${
             isPlaying ? 'scale-100' : 'scale-95 opacity-90'
           }`}
         >
@@ -189,23 +189,23 @@ export function FlagshipView() {
           />
         </div>
 
-        <div className="w-full mt-6 text-left">
-          <h2 className="text-2xl font-bold text-white truncate">
+        <div className="w-full mt-4 sm:mt-6 text-left">
+          <h2 className="text-xl sm:text-2xl font-bold text-white truncate">
             {currentTrack?.title || 'No Track Selected'}
           </h2>
-          <p className="text-sm text-zinc-400 truncate mt-0.5">
+          <p className="text-xs sm:text-sm text-zinc-400 truncate mt-0.5">
             {currentTrack
               ? `${currentTrack.artist} • ${currentTrack.album}`
               : 'Pick a song from Home, Search, or Library'}
           </p>
         </div>
 
-        <div className="w-full mt-4">
+        <div className="w-full mt-3 sm:mt-4">
           <Visualizer
             analyser={analyser}
             isPlaying={isPlaying}
             accentColor={customisation.accentColor}
-            height={36}
+            height={30}
           />
         </div>
 
@@ -249,9 +249,9 @@ export function TurntableView() {
   const armAngle = isPlaying ? 18 + progress * 16 : 2;
 
   return (
-    <div className="flex flex-col items-center justify-between h-full max-w-md mx-auto w-full py-2">
+    <div className="flex flex-col items-center justify-between h-full max-w-md mx-auto w-full py-1 sm:py-2">
       <div className="my-auto flex flex-col items-center w-full">
-        <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
+        <div className="relative w-52 h-52 min-[380px]:w-60 min-[380px]:h-60 sm:w-72 sm:h-72 flex items-center justify-center">
           {/* Spinning Vinyl Disc */}
           <div
             className="w-full h-full rounded-full bg-[radial-gradient(circle,#27272a_0%,#09090b_35%,#18181b_55%,#09090b_75%,#18181b_100%)] border-4 border-zinc-800 shadow-[0_24px_60px_rgba(0,0,0,0.8)] flex items-center justify-center animate-[spin_6s_linear_infinite]"
@@ -379,7 +379,7 @@ export function VideoView() {
 export function PosterView() {
   const { currentTrack } = useMochy();
   return (
-    <div className="relative flex flex-col justify-end h-full max-w-md mx-auto w-full rounded-3xl overflow-hidden border border-white/15 bg-zinc-900 p-6 shadow-2xl">
+    <div className="relative flex flex-col justify-end h-full max-w-md mx-auto w-full rounded-3xl overflow-hidden border border-white/15 bg-zinc-900 p-4 sm:p-6 shadow-2xl">
       {currentTrack?.coverUrl && (
         <img
           src={currentTrack.coverUrl}
@@ -388,15 +388,15 @@ export function PosterView() {
         />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-transparent" />
-      <div className="relative z-10 space-y-5">
+      <div className="relative z-10 space-y-4 sm:space-y-5">
         <div>
           <span className="text-[10px] uppercase tracking-[0.25em] text-pink-400 font-semibold">
             NOW PLAYING
           </span>
-          <h2 className="text-3xl font-black tracking-tight text-white leading-tight mt-1">
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight mt-1">
             {currentTrack?.title || 'Select Track'}
           </h2>
-          <p className="text-base text-zinc-300 mt-1">
+          <p className="text-sm sm:text-base text-zinc-300 mt-1">
             {currentTrack?.artist}
           </p>
         </div>
@@ -412,24 +412,24 @@ export function TimelineView() {
   const progress = duration > 0 ? currentTime / duration : 0;
 
   return (
-    <div className="flex flex-col justify-between h-full max-w-md mx-auto w-full py-4">
-      <div className="flex items-center gap-4">
+    <div className="flex flex-col justify-between h-full max-w-md mx-auto w-full py-2 sm:py-4">
+      <div className="flex items-center gap-3 sm:gap-4">
         <img
           src={currentTrack?.coverUrl || '/placeholder-cover.svg'}
           alt={currentTrack?.title || 'Track'}
-          className="w-20 h-20 rounded-2xl object-cover border border-white/15 shrink-0"
+          className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-white/15 shrink-0"
         />
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-bold text-white truncate">
+          <h2 className="text-lg sm:text-xl font-bold text-white truncate">
             {currentTrack?.title || 'No Track'}
           </h2>
-          <p className="text-sm text-zinc-400 truncate">{currentTrack?.artist}</p>
+          <p className="text-xs sm:text-sm text-zinc-400 truncate">{currentTrack?.artist}</p>
         </div>
       </div>
 
       {/* Interactive Timeline Waveform */}
-      <div className="my-auto py-8">
-        <div className="flex items-end justify-between gap-1 h-28 px-1">
+      <div className="my-auto py-4 sm:py-8">
+        <div className="flex items-end justify-between gap-1 h-20 sm:h-28 px-1">
           {Array.from({ length: bars }).map((_, i) => {
             const ratio = i / bars;
             const passed = ratio <= progress;
@@ -508,8 +508,8 @@ export function BedsideClockView() {
     networkStats.status === 'connecting' || networkStats.status === 'buffering';
 
   return (
-    <div className="flex flex-col items-center justify-center h-full max-w-xl mx-auto w-full text-center gap-6 py-4">
-      <div className="text-7xl sm:text-8xl font-extralight tracking-tight text-white tabular-nums">
+    <div className="flex flex-col items-center justify-center h-full max-w-xl mx-auto w-full text-center gap-4 sm:gap-6 py-2 sm:py-4">
+      <div className="text-5xl min-[380px]:text-6xl sm:text-8xl font-extralight tracking-tight text-white tabular-nums">
         {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
       </div>
       <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">
@@ -523,7 +523,7 @@ export function BedsideClockView() {
       <NetworkMeter variant="pill" />
 
       {currentTrack && (
-        <div className="w-full bg-white/[0.04] border border-white/10 rounded-2xl p-4 flex items-center gap-4 text-left">
+        <div className="w-full bg-white/[0.04] border border-white/10 rounded-2xl p-3 sm:p-4 flex items-center gap-3 sm:gap-4 text-left">
           <img
             src={currentTrack.coverUrl || '/placeholder-cover.svg'}
             alt=""
