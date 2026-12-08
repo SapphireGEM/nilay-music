@@ -19,7 +19,7 @@ export function QueuePanel() {
   } = useMochy();
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
       <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
         <div>
           <h3 className="text-sm font-semibold text-white">Up Next Queue</h3>
@@ -64,7 +64,7 @@ export function QueuePanel() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
         {queue.length === 0 ? (
           <div className="py-12 text-center text-zinc-500 text-sm">
             Your queue is empty

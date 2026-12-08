@@ -196,7 +196,7 @@ export function PlayerSheet() {
       </header>
 
       {/* Main Content Stage */}
-      <div className="relative z-10 flex-1 min-h-0 px-3 sm:px-6 pb-3 sm:pb-6 max-w-5xl w-full mx-auto overflow-y-auto">
+      <div className="relative z-10 flex-1 min-h-0 flex flex-col px-3 sm:px-6 pb-3 sm:pb-6 max-w-5xl w-full mx-auto overflow-y-auto">
         {activePage === 'lyrics' && <LyricsPanel />}
         {activePage === 'queue' && <QueuePanel />}
         {activePage === 'signal' && <SignalPathPanel />}

@@ -17,7 +17,9 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
 
   const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
+  const manualScrollUntilRef = useRef<number>(0);
 
   useEffect(() => {
     if (!currentTrack) {
@@ -58,10 +60,15 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
   }
 
   useEffect(() => {
-    if (activeLineRef.current) {
-      activeLineRef.current.scrollIntoView({
+    if (Date.now() < manualScrollUntilRef.current) return;
+    const container = scrollContainerRef.current;
+    const lineEl = activeLineRef.current;
+    if (container && lineEl) {
+      const targetTop =
+        lineEl.offsetTop - container.clientHeight / 2 + lineEl.clientHeight / 2;
+      container.scrollTo({
+        top: Math.max(0, targetTop),
         behavior: 'smooth',
-        block: 'center',
       });
     }
   }, [activeIndex]);
@@ -76,16 +83,9 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
 
   if (loading) {
     return (
-      <div className="relative overflow-hidden rounded-3xl border border-red-500/20 bg-[#090305] flex flex-col items-center justify-center h-64 gap-3 text-zinc-300 text-sm">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 50%, rgba(239,68,68,0.22), transparent 65%)',
-          }}
-        />
+      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#000000] flex flex-col items-center justify-center h-64 gap-3 text-zinc-300 text-sm">
         <div className="relative z-10 w-6 h-6 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
-        <span className="relative z-10 bg-gradient-to-r from-white via-rose-200 to-red-400 bg-clip-text text-transparent font-medium">
+        <span className="relative z-10 bg-gradient-to-r from-white via-rose-200 to-red-500 bg-clip-text text-transparent font-medium">
           Fetching synced lyrics...
         </span>
       </div>
@@ -105,7 +105,7 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="flex flex-col flex-1 h-full min-h-0">
       {/* Lyrics toolbar: Sync offset & style toggle */}
       {!compact && (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 text-xs shrink-0">
@@ -162,47 +162,32 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
         </div>
       )}
 
-      {/* Glowing Lyrics Stage Backdrop */}
+      {/* Pure Black Lyrics Stage with Focused Line Spotlight */}
       <div
         className={`relative flex-1 min-h-0 overflow-hidden rounded-3xl border ${
           isTerminal
-            ? 'bg-black/60 border-emerald-500/20'
-            : 'bg-[#080204]/95 border-red-500/20 shadow-[inset_0_0_60px_rgba(220,38,38,0.16),0_0_40px_rgba(220,38,38,0.12)]'
+            ? 'bg-[#000000] border-emerald-500/25'
+            : 'bg-[#000000] border-white/10'
         }`}
       >
-        {/* Multi-layer ambient crimson/white radial glow behind lyrics */}
+        {/* Top & bottom pure black vignette fade */}
         {!isTerminal && (
           <>
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 85% 50% at 50% 48%, rgba(239,68,68,0.22) 0%, rgba(190,18,60,0.10) 48%, transparent 80%)',
-              }}
-            />
-            <div
-              className="pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full blur-3xl opacity-35 animate-pulse"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(239,68,68,0.32) 45%, transparent 75%)',
-              }}
-            />
-            <div
-              className="pointer-events-none absolute -bottom-16 -left-12 w-56 h-56 rounded-full blur-3xl opacity-35 animate-pulse"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(239,68,68,0.32) 0%, rgba(185,28,28,0.18) 50%, transparent 75%)',
-              }}
-            />
-            {/* Top & bottom soft vignette fade into stage edges */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#080204] to-transparent z-10" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#080204] to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#000000] to-transparent z-10" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#000000] to-transparent z-10" />
           </>
         )}
 
         {/* Scrollable Lyrics Content */}
         <div
-          className={`relative z-0 h-full overflow-y-auto px-3 sm:px-6 ${
+          ref={scrollContainerRef}
+          onWheel={() => {
+            manualScrollUntilRef.current = Date.now() + 4000;
+          }}
+          onTouchStart={() => {
+            manualScrollUntilRef.current = Date.now() + 4000;
+          }}
+          className={`absolute inset-0 overflow-y-auto px-3 sm:px-6 ${
             compact ? 'py-10 space-y-2.5' : 'py-20 sm:py-28 space-y-3 sm:space-y-4'
           } ${isTerminal ? 'font-mono p-4' : ''}`}
         >
@@ -228,8 +213,8 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
                       : isActive
                       ? `py-2.5 sm:py-3 scale-[1.02] sm:scale-[1.03] origin-left border-l-2 ${
                           isSoft
-                            ? 'bg-white/[0.08] border-rose-300/70'
-                            : 'bg-gradient-to-r from-red-500/20 via-rose-500/10 to-transparent border-red-400 shadow-[0_0_32px_rgba(239,68,68,0.28)]'
+                            ? 'bg-white/[0.04] border-rose-300/70'
+                            : 'bg-white/[0.03] border-red-500 shadow-[0_0_24px_rgba(239,68,68,0.22)]'
                         }`
                       : `py-1.5 ${blurState} hover:blur-0 hover:opacity-95`
                   }`}

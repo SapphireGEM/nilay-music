@@ -78,9 +78,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${spaceGrotesk.variable} ${bricolage.variable} ${syne.variable} ${playfair.variable} ${jetbrainsMono.variable} ${unbounded.variable} h-full antialiased dark`}
+      className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${spaceGrotesk.variable} ${bricolage.variable} ${syne.variable} ${playfair.variable} ${jetbrainsMono.variable} ${unbounded.variable} antialiased dark`}
     >
-      <body className="min-h-full bg-[#000000] text-white flex flex-col overflow-x-hidden">
+      <body className="min-h-screen bg-[#000000] text-white flex flex-col">
         {children}
       </body>
     </html>

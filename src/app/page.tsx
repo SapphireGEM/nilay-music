@@ -72,7 +72,7 @@ function MochyAppShell() {
     <div
       className={`relative min-h-screen ${
         customisation.pureBlack ? 'bg-[#000000]' : 'bg-zinc-950'
-      } text-white overflow-x-hidden`}
+      } text-white overflow-x-clip`}
     >
       {/* Dynamic Ambient Background (disabled in pure AMOLED #000000 mode) */}
       {!customisation.pureBlack && currentTrack?.coverUrl && (
