@@ -16,6 +16,12 @@ import { useMochy } from '@/context/MochyContext';
 import { getPlayableAudioUrl } from '@/lib/audioUrl';
 
 export function TrackContextSheet() {
+  const { contextTrack } = useMochy();
+  if (!contextTrack) return null;
+  return <TrackContextSheetInner key={contextTrack.id} />;
+}
+
+function TrackContextSheetInner() {
   const {
     contextTrack,
     setContextTrack,

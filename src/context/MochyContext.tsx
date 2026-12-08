@@ -41,14 +41,55 @@ export type SettingsPageId =
   | 'recap'
   | 'about';
 
+export type PlayerPage = 'player' | 'lyrics' | 'queue' | 'signal';
+
+interface NavSnapshot {
+  __nilayNav: true;
+  activeTab: MainTab;
+  settingsPage: SettingsPageId;
+  selectedPlaylistId: string | null;
+  playerExpanded: boolean;
+  playerPage: PlayerPage;
+  showStylePicker: boolean;
+  showSleepMenu: boolean;
+  showRecap: boolean;
+  showProfileModal: boolean;
+  showJamModal: boolean;
+  hasContextTrack: boolean;
+}
+
+function serializeNavKey(s: NavSnapshot): string {
+  return [
+    s.activeTab,
+    s.settingsPage,
+    s.selectedPlaylistId || '',
+    s.playerExpanded ? '1' : '0',
+    s.playerPage,
+    s.showStylePicker ? '1' : '0',
+    s.showSleepMenu ? '1' : '0',
+    s.showRecap ? '1' : '0',
+    s.showProfileModal ? '1' : '0',
+    s.showJamModal ? '1' : '0',
+    s.hasContextTrack ? '1' : '0',
+  ].join('|');
+}
+
 interface MochyContextValue {
   // Navigation & UI state
   activeTab: MainTab;
   setActiveTab: (tab: MainTab) => void;
   settingsPage: SettingsPageId;
   setSettingsPage: (page: SettingsPageId) => void;
+  selectedPlaylistId: string | null;
+  setSelectedPlaylistId: (id: string | null) => void;
   playerExpanded: boolean;
   setPlayerExpanded: (v: boolean) => void;
+  playerPage: PlayerPage;
+  setPlayerPage: (p: PlayerPage) => void;
+  showStylePicker: boolean;
+  setShowStylePicker: (v: boolean) => void;
+  showSleepMenu: boolean;
+  setShowSleepMenu: (v: boolean) => void;
   showRecap: boolean;
   setShowRecap: (v: boolean) => void;
   showProfileModal: boolean;
@@ -145,12 +186,21 @@ export function MochyProvider({ children }: { children: React.ReactNode }) {
 
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>('root');
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
   const [playerExpanded, setPlayerExpanded] = useState(false);
+  const [playerPage, setPlayerPage] = useState<PlayerPage>('player');
+  const [showStylePicker, setShowStylePicker] = useState(false);
+  const [showSleepMenu, setShowSleepMenu] = useState(false);
   const [showRecap, setShowRecap] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showJamModal, setShowJamModal] = useState(false);
   const [contextTrack, setContextTrack] = useState<Track | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const navInitializedRef = useRef(false);
+  const historyStackKeysRef = useRef<string[]>([]);
+  const skipNextPushForKeyRef = useRef<string | null>(null);
+  const pendingBackToKeyRef = useRef<string | null>(null);
 
   const [jamRoom, setJamRoom] = useState<JamRoomState | null>(null);
   const [pendingJamCode, setPendingJamCode] = useState<string | null>(null);
@@ -240,6 +290,125 @@ export function MochyProvider({ children }: { children: React.ReactNode }) {
       if (code) setPendingJamCode(code.toUpperCase());
     }
   }, []);
+
+  // Browser Back button / gesture navigation sync (prevents mobile Back from closing the app)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as Partial<NavSnapshot> | null;
+      if (!state || state.__nilayNav !== true) return;
+
+      const restored: NavSnapshot = {
+        __nilayNav: true,
+        activeTab: state.activeTab || 'home',
+        settingsPage: state.settingsPage || 'root',
+        selectedPlaylistId: state.selectedPlaylistId ?? null,
+        playerExpanded: Boolean(state.playerExpanded),
+        playerPage: state.playerPage || 'player',
+        showStylePicker: Boolean(state.showStylePicker),
+        showSleepMenu: Boolean(state.showSleepMenu),
+        showRecap: Boolean(state.showRecap),
+        showProfileModal: Boolean(state.showProfileModal),
+        showJamModal: Boolean(state.showJamModal),
+        hasContextTrack: Boolean(state.hasContextTrack),
+      };
+      const restoredKey = serializeNavKey(restored);
+
+      // Ignore synthetic popstate fired immediately after a UI Back/Close called history.back()
+      if (pendingBackToKeyRef.current === restoredKey) {
+        pendingBackToKeyRef.current = null;
+        return;
+      }
+
+      const stack = historyStackKeysRef.current;
+      const existingIdx = stack.lastIndexOf(restoredKey);
+      if (existingIdx >= 0) {
+        historyStackKeysRef.current = stack.slice(0, existingIdx + 1);
+      } else {
+        historyStackKeysRef.current = [restoredKey];
+      }
+
+      skipNextPushForKeyRef.current = restoredKey;
+      setActiveTab(restored.activeTab);
+      setSettingsPage(restored.settingsPage);
+      setSelectedPlaylistId(restored.selectedPlaylistId);
+      setPlayerExpanded(restored.playerExpanded);
+      setPlayerPage(restored.playerPage);
+      setShowStylePicker(restored.showStylePicker);
+      setShowSleepMenu(restored.showSleepMenu);
+      setShowRecap(restored.showRecap);
+      setShowProfileModal(restored.showProfileModal);
+      setShowJamModal(restored.showJamModal);
+      if (!restored.hasContextTrack) {
+        setContextTrack(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const snap: NavSnapshot = {
+      __nilayNav: true,
+      activeTab,
+      settingsPage,
+      selectedPlaylistId,
+      playerExpanded,
+      playerPage,
+      showStylePicker,
+      showSleepMenu,
+      showRecap,
+      showProfileModal,
+      showJamModal,
+      hasContextTrack: Boolean(contextTrack),
+    };
+    const key = serializeNavKey(snap);
+    const currentUrl =
+      window.location.pathname + window.location.search + window.location.hash;
+
+    if (!navInitializedRef.current) {
+      navInitializedRef.current = true;
+      window.history.replaceState(snap, '', currentUrl);
+      historyStackKeysRef.current = [key];
+      return;
+    }
+
+    if (skipNextPushForKeyRef.current === key) {
+      skipNextPushForKeyRef.current = null;
+      return;
+    }
+
+    const stack = historyStackKeysRef.current;
+    if (stack[stack.length - 1] === key) {
+      return;
+    }
+
+    // If UI Back/Close returned directly to the immediate previous history entry,
+    // step browser history back so the hardware Back button never jumps into closed views.
+    if (stack.length >= 2 && stack[stack.length - 2] === key) {
+      stack.pop();
+      pendingBackToKeyRef.current = key;
+      window.history.back();
+      return;
+    }
+
+    window.history.pushState(snap, '', currentUrl);
+    stack.push(key);
+  }, [
+    activeTab,
+    settingsPage,
+    selectedPlaylistId,
+    playerExpanded,
+    playerPage,
+    showStylePicker,
+    showSleepMenu,
+    showRecap,
+    showProfileModal,
+    showJamModal,
+    contextTrack,
+  ]);
 
   // Persist changes
   useEffect(() => {
@@ -1067,8 +1236,16 @@ export function MochyProvider({ children }: { children: React.ReactNode }) {
         setActiveTab,
         settingsPage,
         setSettingsPage,
+        selectedPlaylistId,
+        setSelectedPlaylistId,
         playerExpanded,
         setPlayerExpanded,
+        playerPage,
+        setPlayerPage,
+        showStylePicker,
+        setShowStylePicker,
+        showSleepMenu,
+        setShowSleepMenu,
         showRecap,
         setShowRecap,
         showProfileModal,

@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   ChevronDown,
   Clock,
@@ -10,7 +9,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useMochy } from '@/context/MochyContext';
+import { PlayerPage, useMochy } from '@/context/MochyContext';
 import { PLAYER_STYLE_META } from '@/lib/presets';
 import {
   BedsideClockView,
@@ -27,12 +26,16 @@ import { LyricsPanel } from '@/components/player/LyricsPanel';
 import { QueuePanel } from '@/components/player/QueuePanel';
 import { SignalPathPanel } from '@/components/player/SignalPathPanel';
 
-type PlayerPage = 'player' | 'lyrics' | 'queue' | 'signal';
-
 export function PlayerSheet() {
   const {
     playerExpanded,
     setPlayerExpanded,
+    playerPage: activePage,
+    setPlayerPage: setActivePage,
+    showStylePicker,
+    setShowStylePicker,
+    showSleepMenu,
+    setShowSleepMenu,
     currentTrack,
     customisation,
     setCustomisation,
@@ -45,10 +48,6 @@ export function PlayerSheet() {
     jamRoom,
     setShowJamModal,
   } = useMochy();
-
-  const [activePage, setActivePage] = useState<PlayerPage>('player');
-  const [showStylePicker, setShowStylePicker] = useState(false);
-  const [showSleepMenu, setShowSleepMenu] = useState(false);
 
   if (!playerExpanded) return null;
 

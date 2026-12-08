@@ -16,7 +16,7 @@ import {
 import { useMochy } from '@/context/MochyContext';
 import { formatTime, getCoverRadiusClass } from '@/components/MochyIcons';
 import { NetworkMeter } from '@/components/NetworkMeter';
-import { Playlist, Track } from '@/types/music';
+import { Track } from '@/types/music';
 
 type LibTab = 'liked' | 'playlists' | 'local' | 'history';
 
@@ -34,21 +34,20 @@ export function LibraryScreen() {
     importLocalFiles,
     removeLocalTrack,
     setContextTrack,
+    selectedPlaylistId,
+    setSelectedPlaylistId,
     customisation,
   } = useMochy();
 
   const [tab, setTab] = useState<LibTab>('liked');
-  const [selectedPlaylist, setSelectedPlaylist] = useState<Playlist | null>(
-    null
-  );
   const [newPlName, setNewPlName] = useState('');
   const [showCreate, setShowCreate] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const radius = getCoverRadiusClass(customisation.coverRounding);
 
-  const livePlaylist = selectedPlaylist
-    ? playlists.find((p) => p.id === selectedPlaylist.id) || null
+  const livePlaylist = selectedPlaylistId
+    ? playlists.find((p) => p.id === selectedPlaylistId) || null
     : null;
 
   const renderTrackList = (list: Track[], onRemove?: (t: Track) => void) => {
@@ -126,7 +125,7 @@ export function LibraryScreen() {
     return (
       <div className="max-w-4xl mx-auto px-3.5 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-44 space-y-5 sm:space-y-6">
         <button
-          onClick={() => setSelectedPlaylist(null)}
+          onClick={() => setSelectedPlaylistId(null)}
           className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Library
@@ -169,7 +168,7 @@ export function LibraryScreen() {
             <button
               onClick={() => {
                 deletePlaylist(livePlaylist.id);
-                setSelectedPlaylist(null);
+                setSelectedPlaylistId(null);
               }}
               className="p-2 rounded-full bg-white/5 hover:bg-red-500/20 text-zinc-400 hover:text-red-400"
               title="Delete Playlist"
@@ -299,7 +298,7 @@ export function LibraryScreen() {
             playlists.map((pl) => (
               <button
                 key={pl.id}
-                onClick={() => setSelectedPlaylist(pl)}
+                onClick={() => setSelectedPlaylistId(pl.id)}
                 className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition"
               >
                 <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-pink-500/30 to-violet-600/30 border border-white/10 flex items-center justify-center shrink-0">
