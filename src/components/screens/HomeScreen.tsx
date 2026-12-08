@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Disc3,
   Heart,
+  Loader2,
   MoreVertical,
   Play,
   Radio,
@@ -18,6 +19,7 @@ import {
   formatTime,
   getCoverRadiusClass,
 } from '@/components/MochyIcons';
+import { NetworkMeter } from '@/components/NetworkMeter';
 import { Track } from '@/types/music';
 
 interface HomeData {
@@ -53,6 +55,7 @@ export function HomeScreen({
 
   const [homeData, setHomeData] = useState<HomeData | null>(null);
   const [heroIdx, setHeroIdx] = useState(0);
+  const [loadElapsed, setLoadElapsed] = useState(0);
 
   useEffect(() => {
     fetch('/api/home')
@@ -60,6 +63,12 @@ export function HomeScreen({
       .then((d: HomeData) => setHomeData(d))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (homeData) return;
+    const t = setInterval(() => setLoadElapsed((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [homeData]);
 
   const heroSlides = homeData?.heroSlides || [];
   const activeHero = heroSlides[heroIdx] || heroSlides[0];
@@ -83,7 +92,8 @@ export function HomeScreen({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <NetworkMeter variant="pill" />
           <button
             onClick={() => setShowJamModal(true)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition ${
@@ -260,13 +270,23 @@ export function HomeScreen({
         </div>
 
         {!homeData ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-16 rounded-2xl bg-white/5 animate-pulse"
-              />
-            ))}
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs text-zinc-300">
+              <Loader2 className="w-3.5 h-3.5 text-pink-400 animate-spin" />
+              <span>
+                {loadElapsed >= 3
+                  ? `Waking server & loading catalog (${loadElapsed}s)...`
+                  : 'Loading home picks...'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-16 rounded-2xl bg-white/5 animate-pulse"
+                />
+              ))}
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

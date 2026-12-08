@@ -16,6 +16,28 @@ export type CoverRounding = 'square' | 'soft' | 'rounded' | 'pill';
 export type BlurLevel = 'off' | 'low' | 'high';
 export type LyricsStyle = 'glow' | 'soft' | 'terminal';
 export type RepeatMode = 'off' | 'all' | 'one';
+export type StreamQuality = 'saver' | 'balanced' | 'high';
+
+export type PlaybackStatus =
+  | 'idle'
+  | 'connecting'
+  | 'buffering'
+  | 'playing'
+  | 'paused'
+  | 'error';
+
+export interface NetworkTelemetry {
+  status: PlaybackStatus;
+  latencyMs: number | null;
+  pingMs: number | null;
+  trackStartMs: number | null;
+  speedMbps: number | null;
+  connectionType: string | null;
+  bufferedAheadSec: number;
+  bufferedPercent: number;
+  waitingSeconds: number;
+  errorMessage: string | null;
+}
 
 export type ReverbPreset =
   | 'room'
@@ -127,6 +149,7 @@ export interface AppCustomisation {
   lyricsStyle: LyricsStyle;
   lyricsOffsetMs: number;
   autoplay: boolean;
+  streamQuality?: StreamQuality;
   pureBlack: boolean;
   accentColor: string;
   fontId: string;

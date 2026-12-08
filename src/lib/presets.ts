@@ -133,6 +133,7 @@ export const DEFAULT_CUSTOMISATION: AppCustomisation = {
   lyricsStyle: 'glow',
   lyricsOffsetMs: 0,
   autoplay: true,
+  streamQuality: 'balanced',
   pureBlack: true,
   accentColor: '#ec4899',
   fontId: 'outfit',

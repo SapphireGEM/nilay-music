@@ -1,4 +1,5 @@
 import CryptoJS from 'crypto-js';
+import { StreamQuality } from '@/types/music';
 
 const SAAVN_KEY = CryptoJS.enc.Utf8.parse('38346591');
 const USER_AGENT =
@@ -27,7 +28,7 @@ function unescapeHtml(text: string): string {
     .trim();
 }
 
-function normalizeMatch(str: string): string {
+export function normalizeMatch(str: string): string {
   return str
     .toLowerCase()
     .replace(/\(.*?\)|\[.*?\]/g, '')
@@ -36,22 +37,47 @@ function normalizeMatch(str: string): string {
     .trim();
 }
 
+export function cleanQuerySegment(str: string): string {
+  return str
+    .replace(/\((?:feat\.?|ft\.?|official.*?|lyric.*?|audio.*?|video.*?|[A-Z]{2})\)/gi, '')
+    .replace(/\[.*?\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const UNWANTED_MODIFIERS = /\b(karaoke|nightcore|slowed|reverb|sped up|instrumental|8d audio|lofi flip)\b/i;
+
 export function isTrackMatch(
   targetTitle: string,
   targetArtist: string,
   candTitle: string,
   candArtist: string
 ): boolean {
+  // Reject karaoke/slowed/nightcore covers unless explicitly requested in targetTitle
+  if (UNWANTED_MODIFIERS.test(candTitle) && !UNWANTED_MODIFIERS.test(targetTitle)) {
+    return false;
+  }
+
   const t1 = normalizeMatch(targetTitle);
   const t2 = normalizeMatch(candTitle);
   if (!t1 || !t2) return false;
   const titleMatch = t1 === t2 || t1.includes(t2) || t2.includes(t1);
   if (!titleMatch) return false;
 
-  const a1 = normalizeMatch(targetArtist.split(/[,&]/)[0] || '');
+  const a1 = normalizeMatch(cleanQuerySegment(targetArtist).split(/[,&]/)[0] || '');
   const a2 = normalizeMatch(candArtist);
   if (!a1 || a1 === 'artist' || a1 === 'unknown artist') return true;
   return a2.includes(a1) || a1.includes(a2.split(' ')[0] || '');
+}
+
+export function applySaavnBitrate(
+  url: string,
+  quality: StreamQuality = 'balanced',
+  has320 = true
+): string {
+  const targetRate =
+    quality === 'saver' ? '96' : quality === 'high' && has320 ? '320' : '160';
+  return url.replace(/_(96|160|320)\.(mp4|m4a|aac|mp3)/i, `_${targetRate}.$2`);
 }
 
 function decryptSaavnUrl(encrypted: string, has320: boolean): string | null {
@@ -65,10 +91,8 @@ function decryptSaavnUrl(encrypted: string, has320: boolean): string | null {
     ).toString(CryptoJS.enc.Utf8);
 
     if (!decrypted.startsWith('http')) return null;
-    if (has320) {
-      return decrypted.replace(/_(96|160)\.(mp4|m4a|aac|mp3)/i, '_320.$2');
-    }
-    return decrypted.replace(/_96\.(mp4|m4a|aac|mp3)/i, '_160.$2');
+    // Default to 160 kbps balanced AAC for fast startup and stall-free streaming
+    return applySaavnBitrate(decrypted, 'balanced', has320);
   } catch {
     return null;
   }
@@ -88,6 +112,7 @@ export async function searchJioSaavn(
         'User-Agent': USER_AGENT,
         Cookie: 'explicit_content=1',
       },
+      signal: AbortSignal.timeout(5500),
     });
     if (!res.ok) return [];
     const data = await res.json();

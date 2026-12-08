@@ -14,6 +14,7 @@ import {
   EqPreset,
   HistoryEntry,
   MainTab,
+  NetworkTelemetry,
   Playlist,
   RepeatMode,
   Track,
@@ -111,6 +112,8 @@ interface MochyContextValue {
   panPosition: number;
   analyser: AnalyserNode | null;
   sampleRate: number;
+  networkStats: NetworkTelemetry;
+  measureNetworkNow: () => Promise<void>;
   sleepRemainingSec: number | null;
   sleepEndOfTrack: boolean;
   setSleepTimerMinutes: (mins: number | null) => void;
@@ -343,7 +346,9 @@ export function MochyProvider({ children }: { children: React.ReactNode }) {
     },
     () => handlePrevSyncedRef.current(),
     () => handleNextSyncedRef.current(),
-    handleListenTick
+    handleListenTick,
+    customisation.streamQuality || 'balanced',
+    showToast
   );
   const engineRef = useRef(engine);
   engineRef.current = engine;

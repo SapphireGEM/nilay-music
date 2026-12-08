@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Disc3,
   Heart,
+  Loader2,
   MoreHorizontal,
   Pause,
   Play,
@@ -18,6 +19,7 @@ import { useMochy } from '@/context/MochyContext';
 import { formatTime, getCoverRadiusClass } from '@/components/MochyIcons';
 import { Visualizer } from '@/components/Visualizer';
 import { LyricsPanel } from '@/components/player/LyricsPanel';
+import { NetworkMeter } from '@/components/NetworkMeter';
 
 function TransportBar({ compact = false }: { compact?: boolean }) {
   const {
@@ -25,6 +27,7 @@ function TransportBar({ compact = false }: { compact?: boolean }) {
     isPlaying,
     currentTime,
     duration,
+    networkStats,
     shuffle,
     repeat,
     togglePlay,
@@ -39,20 +42,41 @@ function TransportBar({ compact = false }: { compact?: boolean }) {
   } = useMochy();
 
   const liked = currentTrack ? isLiked(currentTrack.id) : false;
+  const isStreamLoading =
+    networkStats.status === 'connecting' || networkStats.status === 'buffering';
+  const playedPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="w-full space-y-4">
-      {/* Seek Bar */}
+    <div className="w-full space-y-3">
+      {/* Live Network Speed, Latency & Buffering Bar */}
+      <NetworkMeter variant="bar" />
+
+      {/* Seek Bar with Buffered Ahead Track */}
       <div>
-        <input
-          type="range"
-          min={0}
-          max={duration || 100}
-          value={currentTime}
-          onChange={(e) => seek(Number(e.target.value))}
-          className="w-full accent-pink-500 cursor-pointer h-1.5"
-        />
-        <div className="flex justify-between text-[11px] font-mono text-zinc-400 mt-1">
+        <div className="relative h-5 flex items-center">
+          <div className="absolute inset-x-0 h-1.5 rounded-full bg-white/10 overflow-hidden pointer-events-none">
+            <div
+              className="absolute inset-y-0 left-0 bg-white/25 transition-all duration-300"
+              style={{ width: `${networkStats.bufferedPercent}%` }}
+            />
+            <div
+              className={`relative h-full bg-pink-500 transition-all duration-150 ${
+                isStreamLoading ? 'animate-pulse' : ''
+              }`}
+              style={{ width: `${playedPct}%` }}
+            />
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={duration || 100}
+            value={currentTime}
+            onChange={(e) => seek(Number(e.target.value))}
+            className="relative z-10 w-full opacity-0 cursor-pointer h-5"
+            aria-label="Seek timeline"
+          />
+        </div>
+        <div className="flex justify-between text-[11px] font-mono text-zinc-400">
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>
         </div>
@@ -84,9 +108,11 @@ function TransportBar({ compact = false }: { compact?: boolean }) {
           <button
             onClick={togglePlay}
             className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition"
-            title="Play / Pause"
+            title={isStreamLoading ? 'Buffering... tap to pause' : 'Play / Pause'}
           >
-            {isPlaying ? (
+            {isStreamLoading ? (
+              <Loader2 className="w-7 h-7 animate-spin" />
+            ) : isPlaying ? (
               <Pause className="w-7 h-7 fill-current" />
             ) : (
               <Play className="w-7 h-7 fill-current ml-0.5" />
@@ -460,8 +486,16 @@ export function LyricsStageView() {
 }
 
 export function BedsideClockView() {
-  const { currentTrack, isPlaying, togglePlay, handlePrev, handleNext, currentTime, duration } =
-    useMochy();
+  const {
+    currentTrack,
+    isPlaying,
+    networkStats,
+    togglePlay,
+    handlePrev,
+    handleNext,
+    currentTime,
+    duration,
+  } = useMochy();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -470,6 +504,8 @@ export function BedsideClockView() {
   }, []);
 
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const isStreamLoading =
+    networkStats.status === 'connecting' || networkStats.status === 'buffering';
 
   return (
     <div className="flex flex-col items-center justify-center h-full max-w-xl mx-auto w-full text-center gap-6 py-4">
@@ -484,6 +520,8 @@ export function BedsideClockView() {
         })}
       </p>
 
+      <NetworkMeter variant="pill" />
+
       {currentTrack && (
         <div className="w-full bg-white/[0.04] border border-white/10 rounded-2xl p-4 flex items-center gap-4 text-left">
           <img
@@ -496,11 +534,17 @@ export function BedsideClockView() {
               {currentTrack.title}
             </p>
             <p className="text-xs text-zinc-400 truncate">
-              {currentTrack.artist}
+              {isStreamLoading
+                ? `${networkStats.status === 'connecting' ? 'Loading' : 'Buffering'} (${networkStats.waitingSeconds}s)...`
+                : currentTrack.artist}
             </p>
-            <div className="h-1 w-full bg-white/10 rounded-full mt-2 overflow-hidden">
+            <div className="relative h-1 w-full bg-white/10 rounded-full mt-2 overflow-hidden">
               <div
-                className="h-full bg-pink-400"
+                className="absolute inset-y-0 left-0 bg-white/25"
+                style={{ width: `${networkStats.bufferedPercent}%` }}
+              />
+              <div
+                className={`relative h-full bg-pink-400 ${isStreamLoading ? 'animate-pulse' : ''}`}
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -513,7 +557,9 @@ export function BedsideClockView() {
               onClick={togglePlay}
               className="p-3 rounded-full bg-white text-black"
             >
-              {isPlaying ? (
+              {isStreamLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : isPlaying ? (
                 <Pause className="w-4 h-4 fill-current" />
               ) : (
                 <Play className="w-4 h-4 fill-current" />

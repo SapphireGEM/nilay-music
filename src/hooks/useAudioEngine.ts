@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { AudioLabSettings, ReverbPreset, Track } from '@/types/music';
+import {
+  AudioLabSettings,
+  NetworkTelemetry,
+  PlaybackStatus,
+  ReverbPreset,
+  StreamQuality,
+  Track,
+} from '@/types/music';
 import { EQ_FREQUENCIES, REVERB_PRESETS } from '@/lib/presets';
 import { getPlayableAudioUrl } from '@/lib/audioUrl';
 
@@ -30,7 +37,9 @@ export function useAudioEngine(
   onEnded: () => void,
   onPrev: () => void,
   onNext: () => void,
-  onListenTick?: (seconds: number) => void
+  onListenTick?: (seconds: number) => void,
+  streamQuality: StreamQuality = 'balanced',
+  onStreamError?: (message: string) => void
 ) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -62,6 +71,10 @@ export function useAudioEngine(
   onNextRef.current = onNext;
   const onListenTickRef = useRef(onListenTick);
   onListenTickRef.current = onListenTick;
+  const onStreamErrorRef = useRef(onStreamError);
+  onStreamErrorRef.current = onStreamError;
+  const streamQualityRef = useRef<StreamQuality>(streamQuality);
+  streamQualityRef.current = streamQuality;
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -82,6 +95,139 @@ export function useAudioEngine(
     baseTime: number;
     setAtPerf: number;
   } | null>(null);
+  const loadStartPerfRef = useRef<number | null>(null);
+  const waitStartedPerfRef = useRef<number | null>(null);
+  const lastResourceCountRef = useRef<number>(0);
+  const lastBufSampleRef = useRef<{ bufferedEnd: number; atPerf: number } | null>(null);
+
+  const [networkStats, setNetworkStats] = useState<NetworkTelemetry>({
+    status: 'idle',
+    latencyMs: null,
+    pingMs: null,
+    trackStartMs: null,
+    speedMbps: null,
+    connectionType: null,
+    bufferedAheadSec: 0,
+    bufferedPercent: 0,
+    waitingSeconds: 0,
+    errorMessage: null,
+  });
+
+  const sampleNetworkContext = useCallback((): {
+    speedMbps: number | null;
+    connectionType: string | null;
+  } => {
+    let speedMbps: number | null = null;
+    let connectionType: string | null = null;
+
+    if (typeof navigator !== 'undefined') {
+      const conn = (
+        navigator as Navigator & {
+          connection?: { downlink?: number; effectiveType?: string };
+        }
+      ).connection;
+      if (conn) {
+        if (typeof conn.downlink === 'number' && conn.downlink > 0) {
+          speedMbps = Number(conn.downlink.toFixed(2));
+        }
+        if (typeof conn.effectiveType === 'string') {
+          connectionType = conn.effectiveType;
+        }
+      }
+    }
+
+    if (typeof performance !== 'undefined' && performance.getEntriesByType) {
+      const entries = performance.getEntriesByType(
+        'resource'
+      ) as PerformanceResourceTiming[];
+      if (entries.length > lastResourceCountRef.current) {
+        const fresh = entries.slice(lastResourceCountRef.current);
+        lastResourceCountRef.current = entries.length;
+        for (let i = fresh.length - 1; i >= 0; i--) {
+          const e = fresh[i];
+          const dtSec = (e.responseEnd - e.responseStart) / 1000;
+          if (
+            e.name.includes('/api/') &&
+            e.transferSize > 4096 &&
+            dtSec > 0.005
+          ) {
+            const mbps = (e.transferSize * 8) / dtSec / 1_000_000;
+            if (Number.isFinite(mbps) && mbps > 0 && mbps < 1000) {
+              speedMbps = Number(mbps.toFixed(2));
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    return { speedMbps, connectionType };
+  }, []);
+
+  const pingServer = useCallback(
+    async (withBandwidthProbe = false) => {
+      try {
+        const t0 = performance.now();
+        const res = await fetch('/api/ping', { cache: 'no-store' });
+        if (!res.ok) return;
+        await res.json();
+        const rtt = Math.max(1, Math.round(performance.now() - t0));
+
+        let measuredMbps: number | null = null;
+        if (withBandwidthProbe) {
+          const p0 = performance.now();
+          const probe = await fetch('/api/ping?bytes=65536', { cache: 'no-store' });
+          if (probe.ok) {
+            const buf = await probe.arrayBuffer();
+            const sec = Math.max(0.005, (performance.now() - p0) / 1000);
+            measuredMbps = Number(((buf.byteLength * 8) / sec / 1_000_000).toFixed(2));
+          }
+        }
+
+        const ctxInfo = sampleNetworkContext();
+        setNetworkStats((prev) => ({
+          ...prev,
+          pingMs: rtt,
+          latencyMs: prev.trackStartMs ?? rtt,
+          speedMbps: measuredMbps ?? ctxInfo.speedMbps ?? prev.speedMbps,
+          connectionType: ctxInfo.connectionType ?? prev.connectionType,
+        }));
+      } catch {
+        // ignore transient offline ping failures
+      }
+    },
+    [sampleNetworkContext]
+  );
+
+  // Measure RTT on mount and lightly every 25s while visible
+  useEffect(() => {
+    pingServer(false);
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        pingServer(false);
+      }
+    }, 25_000);
+    return () => clearInterval(id);
+  }, [pingServer]);
+
+  // Live waiting seconds ticker so connecting/buffering UI visibly ticks every 0.5s
+  useEffect(() => {
+    if (networkStats.status !== 'connecting' && networkStats.status !== 'buffering') {
+      return;
+    }
+    const id = setInterval(() => {
+      if (waitStartedPerfRef.current !== null) {
+        const sec = Math.max(
+          0,
+          Math.floor((performance.now() - waitStartedPerfRef.current) / 1000)
+        );
+        setNetworkStats((prev) =>
+          prev.waitingSeconds === sec ? prev : { ...prev, waitingSeconds: sec }
+        );
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, [networkStats.status]);
 
   const initAudioGraph = useCallback(() => {
     const audio = audioRef.current;
@@ -245,15 +391,55 @@ export function useAudioEngine(
   // Audio Element Lifecycle (StrictMode Safe)
   useEffect(() => {
     const audio = new Audio();
-    audio.preload = 'metadata';
+    // Preload full buffer ahead instead of metadata-only to stop 1s->stall->4s->stall underruns
+    audio.preload = 'auto';
     audio.volume = volume;
     audioRef.current = audio;
 
     let lastTickSec = 0;
 
+    const computeBufferStats = () => {
+      let bufferedEnd = 0;
+      let bufferedAhead = 0;
+      const cur = audio.currentTime || 0;
+      const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+
+      try {
+        for (let i = 0; i < audio.buffered.length; i++) {
+          const start = audio.buffered.start(i);
+          const end = audio.buffered.end(i);
+          if (cur >= start - 0.5 && cur <= end + 0.5) {
+            bufferedAhead = Math.max(bufferedAhead, end - cur);
+          }
+          bufferedEnd = Math.max(bufferedEnd, end);
+        }
+      } catch {
+        // ignore buffered range read errors
+      }
+
+      const bufferedPercent =
+        dur > 0 ? Math.min(100, Math.round((bufferedEnd / dur) * 100)) : 0;
+      return {
+        bufferedEnd,
+        bufferedAheadSec: Number(bufferedAhead.toFixed(1)),
+        bufferedPercent,
+      };
+    };
+
     const handleTimeUpdate = () => {
       const t = audio.currentTime || 0;
       setCurrentTime(t);
+      const buf = computeBufferStats();
+      setNetworkStats((prev) =>
+        Math.abs(prev.bufferedAheadSec - buf.bufferedAheadSec) >= 1 ||
+        prev.bufferedPercent !== buf.bufferedPercent
+          ? {
+              ...prev,
+              bufferedAheadSec: buf.bufferedAheadSec,
+              bufferedPercent: buf.bufferedPercent,
+            }
+          : prev
+      );
       if (isPlayingRef.current && Math.floor(t) !== lastTickSec) {
         lastTickSec = Math.floor(t);
         onListenTickRef.current?.(1);
@@ -282,12 +468,150 @@ export function useAudioEngine(
       }
     };
 
+    const handleLoadStart = () => {
+      const now = performance.now();
+      loadStartPerfRef.current = now;
+      waitStartedPerfRef.current = now;
+      lastBufSampleRef.current = null;
+      const ctxInfo = sampleNetworkContext();
+      setNetworkStats((prev) => ({
+        ...prev,
+        status: 'connecting',
+        trackStartMs: null,
+        latencyMs: prev.pingMs,
+        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        connectionType: ctxInfo.connectionType ?? prev.connectionType,
+        bufferedAheadSec: 0,
+        bufferedPercent: 0,
+        waitingSeconds: 0,
+        errorMessage: null,
+      }));
+    };
+
     const handleLoadedMetadata = () => {
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
       }
       applyAnchorSeek();
     };
+
+    const handleCanPlay = () => {
+      const now = performance.now();
+      const startMs =
+        loadStartPerfRef.current !== null
+          ? Math.max(1, Math.round(now - loadStartPerfRef.current))
+          : null;
+      const buf = computeBufferStats();
+      const ctxInfo = sampleNetworkContext();
+      setNetworkStats((prev) => ({
+        ...prev,
+        trackStartMs: prev.trackStartMs ?? startMs,
+        latencyMs: prev.pingMs ?? prev.trackStartMs ?? startMs,
+        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        connectionType: ctxInfo.connectionType ?? prev.connectionType,
+        bufferedAheadSec: buf.bufferedAheadSec,
+        bufferedPercent: buf.bufferedPercent,
+        status: audio.paused
+          ? prev.status === 'connecting'
+            ? 'paused'
+            : prev.status
+          : 'playing',
+      }));
+    };
+
+    const handlePlaying = () => {
+      const now = performance.now();
+      const startMs =
+        loadStartPerfRef.current !== null
+          ? Math.max(1, Math.round(now - loadStartPerfRef.current))
+          : null;
+      waitStartedPerfRef.current = null;
+      const buf = computeBufferStats();
+      const ctxInfo = sampleNetworkContext();
+      setNetworkStats((prev) => ({
+        ...prev,
+        status: 'playing',
+        waitingSeconds: 0,
+        errorMessage: null,
+        trackStartMs: prev.trackStartMs ?? startMs,
+        latencyMs: prev.pingMs ?? prev.trackStartMs ?? startMs,
+        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        connectionType: ctxInfo.connectionType ?? prev.connectionType,
+        bufferedAheadSec: buf.bufferedAheadSec,
+        bufferedPercent: buf.bufferedPercent,
+      }));
+    };
+
+    const handleWaitingOrStalled = () => {
+      if (audio.paused && audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+        return;
+      }
+      const nextStatus: PlaybackStatus =
+        audio.readyState < 2 ? 'connecting' : 'buffering';
+      if (waitStartedPerfRef.current === null) {
+        waitStartedPerfRef.current = performance.now();
+      }
+      const ctxInfo = sampleNetworkContext();
+      setNetworkStats((prev) => ({
+        ...prev,
+        status: audio.paused ? prev.status : nextStatus,
+        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        connectionType: ctxInfo.connectionType ?? prev.connectionType,
+      }));
+    };
+
+    const handleProgress = () => {
+      const buf = computeBufferStats();
+      const now = performance.now();
+      let liveStreamMbps: number | null = null;
+      if (lastBufSampleRef.current && buf.bufferedEnd > lastBufSampleRef.current.bufferedEnd) {
+        const dSec = (now - lastBufSampleRef.current.atPerf) / 1000;
+        const dAudioSec = buf.bufferedEnd - lastBufSampleRef.current.bufferedEnd;
+        const bitrateKbps =
+          streamQualityRef.current === 'saver'
+            ? 96
+            : streamQualityRef.current === 'high'
+            ? 320
+            : 160;
+        if (dSec > 0.15 && dAudioSec > 0.5) {
+          const estMbps = (dAudioSec * bitrateKbps) / 1000 / dSec;
+          if (Number.isFinite(estMbps) && estMbps > 0.02 && estMbps < 500) {
+            liveStreamMbps = Number(estMbps.toFixed(2));
+          }
+        }
+      }
+      lastBufSampleRef.current = { bufferedEnd: buf.bufferedEnd, atPerf: now };
+
+      const ctxInfo = sampleNetworkContext();
+      setNetworkStats((prev) => ({
+        ...prev,
+        bufferedAheadSec: buf.bufferedAheadSec,
+        bufferedPercent: buf.bufferedPercent,
+        speedMbps: ctxInfo.speedMbps ?? liveStreamMbps ?? prev.speedMbps,
+        connectionType: ctxInfo.connectionType ?? prev.connectionType,
+      }));
+    };
+
+    const handleError = () => {
+      waitStartedPerfRef.current = null;
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      const code = audio.error?.code;
+      const msg =
+        code === 4
+          ? 'Stream unavailable for this source'
+          : code === 2
+          ? 'Network connection interrupted'
+          : 'Failed to decode audio stream';
+      setNetworkStats((prev) => ({
+        ...prev,
+        status: 'error',
+        waitingSeconds: 0,
+        errorMessage: msg,
+      }));
+      onStreamErrorRef.current?.(msg);
+    };
+
     const handlePlay = () => {
       isPlayingRef.current = true;
       setIsPlaying(true);
@@ -302,10 +626,32 @@ export function useAudioEngine(
         }
       }
       applyAnchorSeek();
+      if (audio.readyState < 3) {
+        if (waitStartedPerfRef.current === null) {
+          waitStartedPerfRef.current = performance.now();
+        }
+        setNetworkStats((prev) => ({
+          ...prev,
+          status: audio.readyState < 2 ? 'connecting' : 'buffering',
+        }));
+      } else {
+        waitStartedPerfRef.current = null;
+        setNetworkStats((prev) => ({
+          ...prev,
+          status: 'playing',
+          waitingSeconds: 0,
+        }));
+      }
     };
     const handlePause = () => {
       isPlayingRef.current = false;
       setIsPlaying(false);
+      waitStartedPerfRef.current = null;
+      setNetworkStats((prev) => ({
+        ...prev,
+        status: prev.status === 'error' ? 'error' : 'paused',
+        waitingSeconds: 0,
+      }));
       // Immediately kill dry + reverb tail and flush ConvolverNode buffer
       const ctx = audioCtxRef.current;
       if (ctx && ctx.state !== 'closed') {
@@ -323,6 +669,7 @@ export function useAudioEngine(
     const handleEnded = () => {
       isPlayingRef.current = false;
       setIsPlaying(false);
+      waitStartedPerfRef.current = null;
       const ctx = audioCtxRef.current;
       if (ctx && ctx.state !== 'closed') {
         if (masterMuteGainRef.current) {
@@ -340,7 +687,14 @@ export function useAudioEngine(
     };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('loadstart', handleLoadStart);
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+    audio.addEventListener('canplay', handleCanPlay);
+    audio.addEventListener('playing', handlePlaying);
+    audio.addEventListener('waiting', handleWaitingOrStalled);
+    audio.addEventListener('stalled', handleWaitingOrStalled);
+    audio.addEventListener('progress', handleProgress);
+    audio.addEventListener('error', handleError);
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
     audio.addEventListener('ended', handleEnded);
@@ -349,7 +703,14 @@ export function useAudioEngine(
       audio.pause();
       audio.src = '';
       audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('loadstart', handleLoadStart);
       audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.removeEventListener('canplay', handleCanPlay);
+      audio.removeEventListener('playing', handlePlaying);
+      audio.removeEventListener('waiting', handleWaitingOrStalled);
+      audio.removeEventListener('stalled', handleWaitingOrStalled);
+      audio.removeEventListener('progress', handleProgress);
+      audio.removeEventListener('error', handleError);
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('ended', handleEnded);
@@ -383,10 +744,11 @@ export function useAudioEngine(
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
 
-    const playableUrl = getPlayableAudioUrl(currentTrack);
+    const playableUrl = getPlayableAudioUrl(currentTrack, streamQualityRef.current);
     if (lastLoadedUrlRef.current !== playableUrl) {
       lastLoadedUrlRef.current = playableUrl;
       audio.src = playableUrl;
+      audio.load();
       audio.playbackRate = settingsRef.current.playbackSpeed;
       setCurrentTime(0);
       setDuration(currentTrack.duration || 0);
@@ -650,6 +1012,8 @@ export function useAudioEngine(
     panPosition,
     analyser,
     sampleRate,
+    networkStats,
+    measureNetworkNow: () => pingServer(true),
     sleepRemainingSec,
     sleepEndOfTrack,
     setSleepTimerMinutes: (mins: number | null) => {

@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getInnertube } from '@/lib/innertube';
-import { isTrackMatch, searchJioSaavn } from '@/lib/providers';
+import {
+  applySaavnBitrate,
+  cleanQuerySegment,
+  isTrackMatch,
+  searchJioSaavn,
+} from '@/lib/providers';
+import { StreamQuality } from '@/types/music';
 
 const IOS_USER_AGENT =
   'com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)';
 const DESKTOP_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
-const CHUNK_SIZE = 512 * 1024;
+// 4 MB chunks avoid micro-round-trip buffering pauses on YouTube adaptive streams
+const YT_CHUNK_SIZE = 4 * 1024 * 1024;
+const UPSTREAM_TIMEOUT_MS = 12_000;
 
 interface ResolvedStreamTarget {
   url: string;
@@ -16,6 +24,18 @@ interface ResolvedStreamTarget {
 }
 
 const resolvedCache = new Map<string, ResolvedStreamTarget>();
+
+function parseQualityParam(raw: string | null): StreamQuality {
+  if (raw === 'saver' || raw === 'high') return raw;
+  return 'balanced';
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
 
 async function resolveYouTubeMediaUrl(
   videoId: string,
@@ -29,7 +49,12 @@ async function resolveYouTubeMediaUrl(
 
   try {
     const yt = await getInnertube();
-    const info = await yt.getBasicInfo(videoId, { client: 'IOS' });
+    const info = await withTimeout(
+      yt.getBasicInfo(videoId, { client: 'IOS' }),
+      6500,
+      null
+    );
+    if (!info) return null;
 
     if (mediaType === 'video') {
       const mp4Adaptive =
@@ -75,17 +100,20 @@ async function resolveYouTubeMediaUrl(
 
 async function resolveSaavnMatch(
   title: string,
-  artist: string
+  artist: string,
+  quality: StreamQuality
 ): Promise<ResolvedStreamTarget | null> {
   if (!title) return null;
-  const q = `${title} ${artist === 'Artist' ? '' : artist}`.trim();
-  const saavnResults = await searchJioSaavn(q, 5);
+  const cleanTitle = cleanQuerySegment(title);
+  const firstArtist = cleanQuerySegment(artist).split(/[,&]/)[0]?.trim() || '';
+  const q = `${cleanTitle} ${firstArtist === 'Artist' ? '' : firstArtist}`.trim();
+  const saavnResults = await searchJioSaavn(q, 8);
   const saavnMatch = saavnResults.find((t) =>
     isTrackMatch(title, artist, t.title, t.artist)
   );
   if (!saavnMatch) return null;
   return {
-    url: saavnMatch.rawStreamUrl,
+    url: applySaavnBitrate(saavnMatch.rawStreamUrl, quality),
     kind: 'saavn',
     expiresAt: Date.now() + 30 * 60 * 1000,
   };
@@ -94,21 +122,26 @@ async function resolveSaavnMatch(
 async function resolveFullAudioForYt(
   videoId: string,
   title: string,
-  artist: string
+  artist: string,
+  quality: StreamQuality
 ): Promise<ResolvedStreamTarget | null> {
-  const key = `full:${videoId}`;
+  const key = `full:${videoId}:${quality}`;
   const cached = resolvedCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return cached;
   }
 
-  const saavnTarget = await resolveSaavnMatch(title, artist);
+  // Run JioSaavn match and YouTube resolution in parallel to eliminate sequential waterfall delay
+  const [saavnTarget, ytUrl] = await Promise.all([
+    resolveSaavnMatch(title, artist, quality),
+    resolveYouTubeMediaUrl(videoId, 'audio'),
+  ]);
+
   if (saavnTarget) {
     resolvedCache.set(key, saavnTarget);
     return saavnTarget;
   }
 
-  const ytUrl = await resolveYouTubeMediaUrl(videoId, 'audio');
   if (!ytUrl) return null;
   const fallback: ResolvedStreamTarget = {
     url: ytUrl,
@@ -121,15 +154,16 @@ async function resolveFullAudioForYt(
 
 async function resolveAutoAudio(
   title: string,
-  artist: string
+  artist: string,
+  quality: StreamQuality
 ): Promise<{ target: ResolvedStreamTarget; ytId: string | null } | null> {
-  const key = `auto:${title.toLowerCase()}:${artist.toLowerCase()}`;
+  const key = `auto:${title.toLowerCase()}:${artist.toLowerCase()}:${quality}`;
   const cached = resolvedCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return { target: cached, ytId: null };
   }
 
-  const saavnTarget = await resolveSaavnMatch(title, artist);
+  const saavnTarget = await resolveSaavnMatch(title, artist, quality);
   if (saavnTarget) {
     resolvedCache.set(key, saavnTarget);
     return { target: saavnTarget, ytId: null };
@@ -137,13 +171,17 @@ async function resolveAutoAudio(
 
   try {
     const yt = await getInnertube();
-    const q = `${title} ${artist === 'Artist' ? '' : artist}`.trim();
-    const search = await yt.music.search(q, { type: 'song' });
+    const q = `${cleanQuerySegment(title)} ${artist === 'Artist' ? '' : cleanQuerySegment(artist)}`.trim();
+    const search = await withTimeout(
+      yt.music.search(q, { type: 'song' }),
+      5000,
+      null
+    );
     const songs =
-      (search as unknown as { songs?: { contents?: Array<{ id?: string }> } }).songs
+      (search as unknown as { songs?: { contents?: Array<{ id?: string }> } })?.songs
         ?.contents ||
       (search as unknown as { contents?: Array<{ contents?: Array<{ id?: string }> }> })
-        .contents?.[0]?.contents ||
+        ?.contents?.[0]?.contents ||
       [];
     const videoId = songs.find((s) => Boolean(s?.id))?.id;
     if (videoId) {
@@ -167,10 +205,12 @@ async function resolveAutoAudio(
 async function lookupMusicVideoId(query: string): Promise<string | null> {
   try {
     const yt = await getInnertube();
-    const res = await yt.search(`${query} official music video`, {
-      type: 'video',
-    });
-    const first = res.videos?.[0] as unknown as { id?: string } | undefined;
+    const res = await withTimeout(
+      yt.search(`${query} official music video`, { type: 'video' }),
+      5000,
+      null
+    );
+    const first = res?.videos?.[0] as unknown as { id?: string } | undefined;
     return first?.id || null;
   } catch {
     return null;
@@ -209,6 +249,7 @@ export async function GET(request: NextRequest) {
   const lookupQuery = request.nextUrl.searchParams.get('q')?.trim();
   const title = request.nextUrl.searchParams.get('title')?.trim() || '';
   const artist = request.nextUrl.searchParams.get('artist')?.trim() || '';
+  const quality = parseQualityParam(request.nextUrl.searchParams.get('quality'));
 
   let target: ResolvedStreamTarget | null = null;
   let resolvedId: string | null = null;
@@ -218,12 +259,16 @@ export async function GET(request: NextRequest) {
     if (!url || !isAllowedSaavnUrl(url)) {
       return NextResponse.json({ error: 'Invalid stream url' }, { status: 400 });
     }
-    target = { url, kind: 'saavn', expiresAt: Date.now() + 3600_000 };
+    target = {
+      url: applySaavnBitrate(url, quality),
+      kind: 'saavn',
+      expiresAt: Date.now() + 3600_000,
+    };
   } else if (provider === 'auto') {
     if (!title) {
       return NextResponse.json({ error: 'Missing track title' }, { status: 400 });
     }
-    const auto = await resolveAutoAudio(title, artist);
+    const auto = await resolveAutoAudio(title, artist, quality);
     if (auto) {
       target = auto.target;
       resolvedId = auto.ytId;
@@ -251,7 +296,7 @@ export async function GET(request: NextRequest) {
         target = { url: vUrl, kind: 'yt', expiresAt: Date.now() + 600_000 };
       }
     } else {
-      target = await resolveFullAudioForYt(id, title, artist);
+      target = await resolveFullAudioForYt(id, title, artist, quality);
     }
   } else {
     return NextResponse.json(
@@ -271,7 +316,23 @@ export async function GET(request: NextRequest) {
     const hdrs: Record<string, string> = { 'User-Agent': ua };
     if (rangeStr) hdrs['Range'] = rangeStr;
 
-    let res = await fetch(target!.url, { headers: hdrs });
+    let res = await fetch(target!.url, {
+      headers: hdrs,
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+
+    // If a Saavn bitrate tier returns 404, gracefully fall back to base 96 kbps AAC
+    if (target!.kind === 'saavn' && res.status === 404 && !target!.url.includes('_96.')) {
+      const base96 = applySaavnBitrate(target!.url, 'saver');
+      if (base96 !== target!.url) {
+        target!.url = base96;
+        res = await fetch(target!.url, {
+          headers: hdrs,
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        });
+      }
+    }
+
     if (
       target!.kind === 'yt' &&
       resolvedId &&
@@ -281,7 +342,10 @@ export async function GET(request: NextRequest) {
       const fresh = await resolveYouTubeMediaUrl(resolvedId, mediaType);
       if (fresh) {
         target!.url = fresh;
-        res = await fetch(target!.url, { headers: hdrs });
+        res = await fetch(target!.url, {
+          headers: hdrs,
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        });
       }
     }
     return res;
@@ -294,8 +358,8 @@ export async function GET(request: NextRequest) {
         target.kind === 'yt'
           ? `bytes=${start}-${
               end !== null
-                ? Math.min(end, start + CHUNK_SIZE - 1)
-                : start + CHUNK_SIZE - 1
+                ? Math.min(end, start + YT_CHUNK_SIZE - 1)
+                : start + YT_CHUNK_SIZE - 1
             }`
           : `bytes=${start}-${end !== null ? end : ''}`;
 
@@ -329,7 +393,7 @@ export async function GET(request: NextRequest) {
 
     // Non-range request
     const upstream = await fetchUpstream(
-      target.kind === 'yt' ? `bytes=0-${CHUNK_SIZE - 1}` : null
+      target.kind === 'yt' ? `bytes=0-${YT_CHUNK_SIZE - 1}` : null
     );
     if (!upstream.ok && upstream.status !== 206) {
       return NextResponse.json(

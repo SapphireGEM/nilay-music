@@ -28,6 +28,7 @@ export function TrackContextSheet() {
     addTrackToPlaylist,
     createPlaylist,
     showToast,
+    customisation,
   } = useMochy();
 
   const [showPlaylists, setShowPlaylists] = useState(false);
@@ -40,7 +41,10 @@ export function TrackContextSheet() {
 
   const handleDownload = () => {
     const a = document.createElement('a');
-    a.href = getPlayableAudioUrl(contextTrack);
+    a.href = getPlayableAudioUrl(
+      contextTrack,
+      customisation.streamQuality || 'balanced'
+    );
     a.download = `${contextTrack.artist} - ${contextTrack.title}.m4a`;
     document.body.appendChild(a);
     a.click();

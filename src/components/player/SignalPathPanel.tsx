@@ -3,6 +3,7 @@
 import { Activity, ArrowRight, Cpu, Radio } from 'lucide-react';
 import { useMochy } from '@/context/MochyContext';
 import { Visualizer } from '@/components/Visualizer';
+import { NetworkMeter } from '@/components/NetworkMeter';
 
 export function SignalPathPanel() {
   const { currentTrack, audioLab, sampleRate, analyser, isPlaying } = useMochy();
@@ -71,6 +72,8 @@ export function SignalPathPanel() {
 
   return (
     <div className="space-y-4 overflow-y-auto pr-1">
+      <NetworkMeter variant="card" />
+
       <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">

@@ -410,6 +410,45 @@ export function SettingsScreen() {
             </button>
           </div>
 
+          <div className="pt-3 border-t border-white/10 space-y-2.5">
+            <div>
+              <p className="text-sm font-semibold text-white">
+                Streaming Audio Quality
+              </p>
+              <p className="text-xs text-zinc-400">
+                Balanced (160 kbps AAC) loads 2x faster and prevents mid-song stalls
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'saver', label: 'Data Saver', sub: '96 kbps AAC' },
+                  { id: 'balanced', label: 'Balanced', sub: '160 kbps AAC' },
+                  { id: 'high', label: 'High', sub: '320 kbps AAC' },
+                ] as const
+              ).map((opt) => {
+                const selected =
+                  (customisation.streamQuality || 'balanced') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    onClick={() =>
+                      setCustomisation((c) => ({ ...c, streamQuality: opt.id }))
+                    }
+                    className={`rounded-2xl p-3 border text-left transition ${
+                      selected
+                        ? 'bg-pink-500/20 border-pink-500 text-white'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-300 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <p className="text-xs font-bold">{opt.label}</p>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">{opt.sub}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex items-center justify-between pt-3 border-t border-white/10">
             <div>
               <p className="text-sm font-semibold text-white">

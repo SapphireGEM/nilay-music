@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getInnertube } from '@/lib/innertube';
-import { CatalogTrackItem, searchJioSaavn } from '@/lib/providers';
+import {
+  CatalogTrackItem,
+  normalizeMatch,
+  searchJioSaavn,
+} from '@/lib/providers';
 
 interface HomeTrack {
   id: string;
@@ -23,6 +27,21 @@ interface YTFeedItem {
   duration?: { seconds?: number };
   thumbnail?: { contents?: Array<{ url?: string }> };
   thumbnails?: Array<{ url?: string }>;
+}
+
+interface CachedHomePayload {
+  data: Record<string, unknown>;
+  expiresAt: number;
+}
+
+const HOME_CACHE_TTL_MS = 5 * 60 * 1000;
+let homeCache: CachedHomePayload | null = null;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
 }
 
 function mapYTTrack(item: YTFeedItem): HomeTrack | null {
@@ -69,7 +88,7 @@ function mapYTTrack(item: YTFeedItem): HomeTrack | null {
 
 async function fetchSongSection(
   query: string,
-  limit = 12
+  limit = 10
 ): Promise<HomeTrack[]> {
   try {
     const yt = await getInnertube();
@@ -93,7 +112,7 @@ async function fetchSongSection(
   }
 }
 
-async function fetchFallbackSection(
+async function fetchSaavnSection(
   query: string,
   limit = 12
 ): Promise<CatalogTrackItem[]> {
@@ -104,59 +123,54 @@ async function fetchFallbackSection(
   });
 }
 
+function mergeReliableFirst(
+  saavn: CatalogTrackItem[],
+  yt: CatalogTrackItem[],
+  limit = 12
+): CatalogTrackItem[] {
+  // Prioritize directly-streamable JioSaavn hits so taps start immediately without 404s,
+  // followed by YouTube Music picks for variety.
+  const seen = new Set<string>();
+  const combined: CatalogTrackItem[] = [];
+  for (const t of [...saavn, ...yt]) {
+    const key = `${normalizeMatch(t.title)}::${normalizeMatch(t.artist.split(',')[0] || '')}`;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    combined.push(t);
+    if (combined.length >= limit) break;
+  }
+  return combined;
+}
+
 export async function GET() {
+  if (homeCache && homeCache.expiresAt > Date.now()) {
+    return NextResponse.json(homeCache.data);
+  }
+
   try {
-    let feedTracks: HomeTrack[] = [];
-
-    try {
-      const yt = await getInnertube();
-      const home = await yt.music.getHomeFeed();
-      const firstSongSection = home.sections?.find(
-        (s) =>
-          'contents' in s &&
-          Array.isArray(s.contents) &&
-          s.contents.some((c: unknown) => {
-            const item = c as YTFeedItem;
-            return Boolean(item?.id && !item.id.startsWith('VL'));
-          })
-      );
-      if (
-        firstSongSection &&
-        'contents' in firstSongSection &&
-        Array.isArray(firstSongSection.contents)
-      ) {
-        feedTracks = (firstSongSection.contents as unknown as YTFeedItem[])
-          .map(mapYTTrack)
-          .filter((t): t is HomeTrack => t !== null)
-          .slice(0, 16);
-      }
-    } catch {
-      // ignore and fall back to search/provider sections
-    }
-
-    const [ytQuick, ytGlobal, ytChill] = await Promise.all([
-      feedTracks.length >= 6
-        ? Promise.resolve(feedTracks)
-        : fetchSongSection('top hits 2025', 14),
-      fetchSongSection('global top 50 pop hits', 12),
-      fetchSongSection('chill lofi late night vibes', 12),
+    const [
+      saavnQuick,
+      saavnGlobal,
+      saavnChill,
+      ytQuick,
+      ytGlobal,
+      ytChill,
+    ] = await Promise.all([
+      fetchSaavnSection('arijit singh top hits', 10),
+      fetchSaavnSection('english trending hits', 10),
+      fetchSaavnSection('lofi chill hindi', 10),
+      withTimeout(fetchSongSection('trending hits', 8), 4500, []),
+      withTimeout(fetchSongSection('global top 50 pop hits', 8), 4500, []),
+      withTimeout(fetchSongSection('chill lofi late night vibes', 8), 4500, []),
     ]);
 
-    const [quickPicks, globalHits, chillVibes] = await Promise.all([
-      ytQuick.length > 0
-        ? Promise.resolve(ytQuick)
-        : fetchFallbackSection('trending hits', 12),
-      ytGlobal.length > 0
-        ? Promise.resolve(ytGlobal)
-        : fetchFallbackSection('blinding lights', 12),
-      ytChill.length > 0
-        ? Promise.resolve(ytChill)
-        : fetchFallbackSection('chill lofi', 12),
-    ]);
+    const quickPicks = mergeReliableFirst(saavnQuick, ytQuick, 12);
+    const globalHits = mergeReliableFirst(saavnGlobal, ytGlobal, 12);
+    const chillVibes = mergeReliableFirst(saavnChill, ytChill, 12);
 
-    return NextResponse.json({
+    const data = {
       heroSlides: quickPicks.slice(0, 5),
-      quickPicks: quickPicks.slice(0, 12),
+      quickPicks,
       globalHits,
       chillVibes,
       moods: [
@@ -169,7 +183,13 @@ export async function GET() {
         { id: 'rock', name: 'Rock & Indie', color: '#ef4444', query: 'indie rock classics' },
         { id: 'sleep', name: 'Night & Sleep', color: '#6366f1', query: 'soft ambient sleep rain' },
       ],
-    });
+    };
+
+    if (quickPicks.length > 0) {
+      homeCache = { data, expiresAt: Date.now() + HOME_CACHE_TTL_MS };
+    }
+
+    return NextResponse.json(data);
   } catch (err) {
     console.error('Home API error:', err);
     return NextResponse.json(
