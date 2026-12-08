@@ -131,7 +131,7 @@ export function SearchScreen({
             }`}
           >
             {tab === 'online'
-              ? 'All Sources (FLAC + Saavn + YT)'
+              ? 'All Sources (Saavn + YT)'
               : `Local (${localTracks.length})`}
           </button>
         ))}
@@ -250,13 +250,13 @@ export function SearchScreen({
                   )}
 
                   <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-zinc-400 uppercase shrink-0">
-                    {track.source === 'monochrome'
-                      ? 'FLAC'
-                      : track.source === 'jiosaavn'
+                    {track.source === 'jiosaavn'
                       ? 'Saavn'
                       : track.source === 'ytmusic'
                       ? 'YT'
-                      : 'Local'}
+                      : track.source === 'local'
+                      ? 'Local'
+                      : 'Audio'}
                   </span>
 
                   <button

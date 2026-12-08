@@ -11,14 +11,14 @@ export function SignalPathPanel() {
     {
       label: 'Source',
       detail:
-        currentTrack?.source === 'monochrome'
-          ? 'Monochrome Lossless FLAC'
-          : currentTrack?.source === 'jiosaavn'
+        currentTrack?.source === 'jiosaavn'
           ? 'JioSaavn AAC 320 kbps'
           : currentTrack?.source === 'ytmusic'
-          ? 'YouTube / Auto-Matched FLAC/AAC'
+          ? 'YouTube Music / Auto-Matched AAC'
           : currentTrack?.source === 'local'
           ? 'Local Device File'
+          : currentTrack
+          ? 'Auto-Matched AAC Stream'
           : 'Idle',
       active: Boolean(currentTrack),
     },

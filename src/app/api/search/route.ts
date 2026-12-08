@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getInnertube } from '@/lib/innertube';
-import {
-  CatalogTrackItem,
-  searchJioSaavn,
-  searchMonochrome,
-} from '@/lib/providers';
+import { CatalogTrackItem, searchJioSaavn } from '@/lib/providers';
 
 interface YTMusicItem {
   id?: string;
@@ -78,26 +74,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ tracks: [] });
   }
 
-  const [monoTracks, saavnTracks, ytTracks] = await Promise.all([
-    searchMonochrome(query, 8),
+  const [saavnTracks, ytTracks] = await Promise.all([
     searchJioSaavn(query, 10),
     searchYouTubeMusic(query),
   ]);
 
   const merged: CatalogTrackItem[] = [];
-  const maxLen = Math.max(
-    monoTracks.length,
-    saavnTracks.length,
-    ytTracks.length
-  );
+  const maxLen = Math.max(saavnTracks.length, ytTracks.length);
   for (let i = 0; i < maxLen; i++) {
     if (i < saavnTracks.length) {
       const { rawStreamUrl: _, ...rest } = saavnTracks[i];
-      void _;
-      merged.push(rest);
-    }
-    if (i < monoTracks.length) {
-      const { rawStreamUrl: _, ...rest } = monoTracks[i];
       void _;
       merged.push(rest);
     }

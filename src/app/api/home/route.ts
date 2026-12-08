@@ -1,10 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getInnertube } from '@/lib/innertube';
-import {
-  CatalogTrackItem,
-  searchJioSaavn,
-  searchMonochrome,
-} from '@/lib/providers';
+import { CatalogTrackItem, searchJioSaavn } from '@/lib/providers';
 
 interface HomeTrack {
   id: string;
@@ -101,15 +97,11 @@ async function fetchFallbackSection(
   query: string,
   limit = 12
 ): Promise<CatalogTrackItem[]> {
-  const [saavn, mono] = await Promise.all([
-    searchJioSaavn(query, limit),
-    searchMonochrome(query, limit),
-  ]);
-  const combined = [...saavn, ...mono].map(({ rawStreamUrl: _, ...t }) => {
+  const saavn = await searchJioSaavn(query, limit);
+  return saavn.slice(0, limit).map(({ rawStreamUrl: _, ...t }) => {
     void _;
     return t;
   });
-  return combined.slice(0, limit);
 }
 
 export async function GET() {

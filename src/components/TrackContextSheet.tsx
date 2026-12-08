@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMochy } from '@/context/MochyContext';
+import { getPlayableAudioUrl } from '@/lib/audioUrl';
 
 export function TrackContextSheet() {
   const {
@@ -39,7 +40,7 @@ export function TrackContextSheet() {
 
   const handleDownload = () => {
     const a = document.createElement('a');
-    a.href = contextTrack.audioUrl;
+    a.href = getPlayableAudioUrl(contextTrack);
     a.download = `${contextTrack.artist} - ${contextTrack.title}.m4a`;
     document.body.appendChild(a);
     a.click();

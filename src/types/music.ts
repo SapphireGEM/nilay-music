@@ -37,7 +37,7 @@ export interface Track {
   duration: number; // seconds
   coverUrl: string;
   audioUrl: string;
-  source: 'local' | 'ytmusic' | 'jiosaavn' | 'monochrome';
+  source: 'local' | 'ytmusic' | 'jiosaavn';
   videoId?: string;
   addedAt?: number;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { AudioLabSettings, ReverbPreset, Track } from '@/types/music';
 import { EQ_FREQUENCIES, REVERB_PRESETS } from '@/lib/presets';
+import { getPlayableAudioUrl } from '@/lib/audioUrl';
 
 function createImpulseResponse(
   ctx: AudioContext,
@@ -382,9 +383,10 @@ export function useAudioEngine(
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
 
-    if (lastLoadedUrlRef.current !== currentTrack.audioUrl) {
-      lastLoadedUrlRef.current = currentTrack.audioUrl;
-      audio.src = currentTrack.audioUrl;
+    const playableUrl = getPlayableAudioUrl(currentTrack);
+    if (lastLoadedUrlRef.current !== playableUrl) {
+      lastLoadedUrlRef.current = playableUrl;
+      audio.src = playableUrl;
       audio.playbackRate = settingsRef.current.playbackSpeed;
       setCurrentTime(0);
       setDuration(currentTrack.duration || 0);

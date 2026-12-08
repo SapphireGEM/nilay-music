@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getInnertube } from '@/lib/innertube';
-import {
-  isTrackMatch,
-  searchJioSaavn,
-  searchMonochrome,
-} from '@/lib/providers';
+import { isTrackMatch, searchJioSaavn } from '@/lib/providers';
 
 const IOS_USER_AGENT =
   'com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)';
@@ -15,7 +11,7 @@ const CHUNK_SIZE = 512 * 1024;
 
 interface ResolvedStreamTarget {
   url: string;
-  kind: 'yt' | 'saavn' | 'monochrome';
+  kind: 'yt' | 'saavn';
   expiresAt: number;
 }
 
@@ -77,6 +73,24 @@ async function resolveYouTubeMediaUrl(
   return null;
 }
 
+async function resolveSaavnMatch(
+  title: string,
+  artist: string
+): Promise<ResolvedStreamTarget | null> {
+  if (!title) return null;
+  const q = `${title} ${artist === 'Artist' ? '' : artist}`.trim();
+  const saavnResults = await searchJioSaavn(q, 5);
+  const saavnMatch = saavnResults.find((t) =>
+    isTrackMatch(title, artist, t.title, t.artist)
+  );
+  if (!saavnMatch) return null;
+  return {
+    url: saavnMatch.rawStreamUrl,
+    kind: 'saavn',
+    expiresAt: Date.now() + 30 * 60 * 1000,
+  };
+}
+
 async function resolveFullAudioForYt(
   videoId: string,
   title: string,
@@ -88,40 +102,10 @@ async function resolveFullAudioForYt(
     return cached;
   }
 
-  if (title) {
-    const q = `${title} ${artist === 'Artist' ? '' : artist}`.trim();
-
-    // Try JioSaavn 320kbps AAC and Monochrome Lossless FLAC in parallel
-    const [saavnResults, monoResults] = await Promise.all([
-      searchJioSaavn(q, 5),
-      searchMonochrome(q, 5),
-    ]);
-
-    const saavnMatch = saavnResults.find((t) =>
-      isTrackMatch(title, artist, t.title, t.artist)
-    );
-    if (saavnMatch) {
-      const target: ResolvedStreamTarget = {
-        url: saavnMatch.rawStreamUrl,
-        kind: 'saavn',
-        expiresAt: Date.now() + 30 * 60 * 1000,
-      };
-      resolvedCache.set(key, target);
-      return target;
-    }
-
-    const monoMatch = monoResults.find((t) =>
-      isTrackMatch(title, artist, t.title, t.artist)
-    );
-    if (monoMatch) {
-      const target: ResolvedStreamTarget = {
-        url: monoMatch.rawStreamUrl,
-        kind: 'monochrome',
-        expiresAt: Date.now() + 30 * 60 * 1000,
-      };
-      resolvedCache.set(key, target);
-      return target;
-    }
+  const saavnTarget = await resolveSaavnMatch(title, artist);
+  if (saavnTarget) {
+    resolvedCache.set(key, saavnTarget);
+    return saavnTarget;
   }
 
   const ytUrl = await resolveYouTubeMediaUrl(videoId, 'audio');
@@ -133,6 +117,51 @@ async function resolveFullAudioForYt(
   };
   resolvedCache.set(key, fallback);
   return fallback;
+}
+
+async function resolveAutoAudio(
+  title: string,
+  artist: string
+): Promise<{ target: ResolvedStreamTarget; ytId: string | null } | null> {
+  const key = `auto:${title.toLowerCase()}:${artist.toLowerCase()}`;
+  const cached = resolvedCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { target: cached, ytId: null };
+  }
+
+  const saavnTarget = await resolveSaavnMatch(title, artist);
+  if (saavnTarget) {
+    resolvedCache.set(key, saavnTarget);
+    return { target: saavnTarget, ytId: null };
+  }
+
+  try {
+    const yt = await getInnertube();
+    const q = `${title} ${artist === 'Artist' ? '' : artist}`.trim();
+    const search = await yt.music.search(q, { type: 'song' });
+    const songs =
+      (search as unknown as { songs?: { contents?: Array<{ id?: string }> } }).songs
+        ?.contents ||
+      (search as unknown as { contents?: Array<{ contents?: Array<{ id?: string }> }> })
+        .contents?.[0]?.contents ||
+      [];
+    const videoId = songs.find((s) => Boolean(s?.id))?.id;
+    if (videoId) {
+      const ytUrl = await resolveYouTubeMediaUrl(videoId, 'audio');
+      if (ytUrl) {
+        const target: ResolvedStreamTarget = {
+          url: ytUrl,
+          kind: 'yt',
+          expiresAt: Date.now() + 10 * 60 * 1000,
+        };
+        resolvedCache.set(key, target);
+        return { target, ytId: videoId };
+      }
+    }
+  } catch {
+    // ignore fallback error
+  }
+  return null;
 }
 
 async function lookupMusicVideoId(query: string): Promise<string | null> {
@@ -184,22 +213,21 @@ export async function GET(request: NextRequest) {
   let target: ResolvedStreamTarget | null = null;
   let resolvedId: string | null = null;
 
-  if (provider === 'monochrome') {
-    const id = request.nextUrl.searchParams.get('id')?.trim() || '';
-    if (!id || !/^\d{4,30}$/.test(id)) {
-      return NextResponse.json({ error: 'Invalid track id' }, { status: 400 });
-    }
-    target = {
-      url: `https://tracks.monochrome.st/track/${id}`,
-      kind: 'monochrome',
-      expiresAt: Date.now() + 3600_000,
-    };
-  } else if (provider === 'saavn') {
+  if (provider === 'saavn') {
     const url = request.nextUrl.searchParams.get('url')?.trim();
     if (!url || !isAllowedSaavnUrl(url)) {
       return NextResponse.json({ error: 'Invalid stream url' }, { status: 400 });
     }
     target = { url, kind: 'saavn', expiresAt: Date.now() + 3600_000 };
+  } else if (provider === 'auto') {
+    if (!title) {
+      return NextResponse.json({ error: 'Missing track title' }, { status: 400 });
+    }
+    const auto = await resolveAutoAudio(title, artist);
+    if (auto) {
+      target = auto.target;
+      resolvedId = auto.ytId;
+    }
   } else if (provider === 'yt') {
     let id = request.nextUrl.searchParams.get('id')?.trim() || '';
     if (mediaType === 'video' && lookupQuery && !id) {
@@ -290,9 +318,6 @@ export async function GET(request: NextRequest) {
         const val = upstream.headers.get(h);
         if (val) headers.set(h, val);
       }
-      if (target.kind === 'monochrome') {
-        headers.set('content-type', 'audio/flac');
-      }
       if (!headers.has('accept-ranges')) headers.set('accept-ranges', 'bytes');
       headers.set('cache-control', 'no-store');
 
@@ -317,9 +342,6 @@ export async function GET(request: NextRequest) {
     for (const h of ['content-type', 'content-length', 'accept-ranges']) {
       const val = upstream.headers.get(h);
       if (val) headers.set(h, val);
-    }
-    if (target.kind === 'monochrome') {
-      headers.set('content-type', 'audio/flac');
     }
     headers.set('cache-control', 'no-store');
 

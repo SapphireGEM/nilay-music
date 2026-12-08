@@ -139,7 +139,7 @@ export const DEFAULT_CUSTOMISATION: AppCustomisation = {
   headingFontId: 'syne',
   customFonts: [],
   username: 'Listener',
-  bio: 'Listening in lossless vibes',
+  bio: 'Listening on NILAY Music',
   avatarDataUrl: '',
   onboarded: false,
 };

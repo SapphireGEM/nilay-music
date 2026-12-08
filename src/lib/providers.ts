@@ -12,7 +12,7 @@ export interface CatalogTrackItem {
   duration: number;
   coverUrl: string;
   audioUrl: string;
-  source: 'ytmusic' | 'jiosaavn' | 'monochrome';
+  source: 'ytmusic' | 'jiosaavn';
   videoId?: string;
 }
 
@@ -71,55 +71,6 @@ function decryptSaavnUrl(encrypted: string, has320: boolean): string | null {
     return decrypted.replace(/_96\.(mp4|m4a|aac|mp3)/i, '_160.$2');
   } catch {
     return null;
-  }
-}
-
-export async function searchMonochrome(
-  query: string,
-  limit = 8
-): Promise<Array<CatalogTrackItem & { rawStreamUrl: string }>> {
-  try {
-    const url = `https://tracks.monochrome.st/search/tracks?q=${encodeURIComponent(
-      query
-    )}&limit=${limit}`;
-    const res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const list = Array.isArray(data?.tracks) ? data.tracks : [];
-
-    const out: Array<CatalogTrackItem & { rawStreamUrl: string }> = [];
-    for (const t of list) {
-      if (t.playable === false) continue;
-      const id = String(t.trackId || t.id || '');
-      if (!id || !t.title) continue;
-
-      const rawStreamUrl = `https://tracks.monochrome.st/track/${id}`;
-      const artwork = t.artwork
-        ? `/api/image?url=${encodeURIComponent(String(t.artwork))}`
-        : '';
-      const rawDuration = Number(t.duration || 0);
-      const duration =
-        rawDuration > 10000 ? Math.round(rawDuration / 1000) : rawDuration;
-
-      out.push({
-        id: `mono-${id}`,
-        title: String(t.title),
-        artist: Array.isArray(t.artistNames)
-          ? t.artistNames.join(', ')
-          : 'Unknown Artist',
-        album: String(t.albumTitle || t.releaseTitle || 'Single'),
-        duration,
-        coverUrl: artwork,
-        audioUrl: `/api/stream?provider=monochrome&id=${encodeURIComponent(id)}`,
-        source: 'monochrome',
-        rawStreamUrl,
-      });
-    }
-    return out;
-  } catch {
-    return [];
   }
 }
 
