@@ -243,9 +243,9 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
                     </>
                   ) : isActive ? (
                     <span
-                      className={`block leading-snug tracking-tight font-extrabold ${
+                      className={`inline-block max-w-full leading-snug tracking-tight font-extrabold ${
                         compact ? 'text-lg sm:text-xl' : 'text-[22px] sm:text-3xl'
-                      } bg-gradient-to-r from-white via-rose-200 to-red-500 bg-clip-text text-transparent ${
+                      } bg-gradient-to-r from-white via-rose-300 to-red-500 bg-clip-text text-transparent ${
                         isSoft
                           ? 'drop-shadow-[0_0_10px_rgba(244,63,94,0.45)]'
                           : 'drop-shadow-[0_0_20px_rgba(239,68,68,0.85)]'
@@ -255,9 +255,9 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
                     </span>
                   ) : (
                     <span
-                      className={`block leading-snug font-semibold ${
+                      className={`inline-block max-w-full leading-snug font-semibold ${
                         compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
-                      } bg-gradient-to-r from-white/85 via-rose-200/65 to-red-400/75 bg-clip-text text-transparent`}
+                      } bg-gradient-to-r from-white/90 via-rose-300/75 to-red-500/85 bg-clip-text text-transparent`}
                     >
                       {line.text}
                     </span>
@@ -268,15 +268,16 @@ export function LyricsPanel({ compact = false }: { compact?: boolean }) {
           ) : lyrics?.plain ? (
             <div className="space-y-2 py-2">
               {lyrics.plain.split('\n').map((row, idx) => (
-                <p
-                  key={idx}
-                  className={`leading-relaxed font-medium ${
-                    isTerminal
-                      ? 'text-emerald-300 text-xs font-mono'
-                      : 'text-base sm:text-lg font-sans bg-gradient-to-r from-white via-rose-100 to-red-400 bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(239,68,68,0.35)]'
-                  }`}
-                >
-                  {row || '\u00A0'}
+                <p key={idx} className="leading-relaxed font-medium">
+                  <span
+                    className={`inline-block max-w-full ${
+                      isTerminal
+                        ? 'text-emerald-300 text-xs font-mono'
+                        : 'text-base sm:text-lg font-sans bg-gradient-to-r from-white via-rose-200 to-red-500 bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(239,68,68,0.35)]'
+                    }`}
+                  >
+                    {row || '\u00A0'}
+                  </span>
                 </p>
               ))}
             </div>
