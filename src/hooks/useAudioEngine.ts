@@ -31,6 +31,15 @@ function createImpulseResponse(
   return impulse;
 }
 
+function pickNextSpeed(
+  measuredMbps: number | null,
+  liveStreamMbps: number | null,
+  prevMbps: number | null,
+  fallbackMbps: number | null
+): number | null {
+  return measuredMbps ?? liveStreamMbps ?? prevMbps ?? fallbackMbps;
+}
+
 export function useAudioEngine(
   currentTrack: Track | null,
   settings: AudioLabSettings,
@@ -114,10 +123,12 @@ export function useAudioEngine(
   });
 
   const sampleNetworkContext = useCallback((): {
-    speedMbps: number | null;
+    measuredMbps: number | null;
+    fallbackMbps: number | null;
     connectionType: string | null;
   } => {
-    let speedMbps: number | null = null;
+    let measuredMbps: number | null = null;
+    let fallbackMbps: number | null = null;
     let connectionType: string | null = null;
 
     if (typeof navigator !== 'undefined') {
@@ -128,7 +139,7 @@ export function useAudioEngine(
       ).connection;
       if (conn) {
         if (typeof conn.downlink === 'number' && conn.downlink > 0) {
-          speedMbps = Number(conn.downlink.toFixed(2));
+          fallbackMbps = Number(conn.downlink.toFixed(2));
         }
         if (typeof conn.effectiveType === 'string') {
           connectionType = conn.effectiveType;
@@ -153,7 +164,7 @@ export function useAudioEngine(
           ) {
             const mbps = (e.transferSize * 8) / dtSec / 1_000_000;
             if (Number.isFinite(mbps) && mbps > 0 && mbps < 1000) {
-              speedMbps = Number(mbps.toFixed(2));
+              measuredMbps = Number(mbps.toFixed(2));
               break;
             }
           }
@@ -161,7 +172,7 @@ export function useAudioEngine(
       }
     }
 
-    return { speedMbps, connectionType };
+    return { measuredMbps, fallbackMbps, connectionType };
   }, []);
 
   const pingServer = useCallback(
@@ -173,14 +184,14 @@ export function useAudioEngine(
         await res.json();
         const rtt = Math.max(1, Math.round(performance.now() - t0));
 
-        let measuredMbps: number | null = null;
+        let probeMbps: number | null = null;
         if (withBandwidthProbe) {
           const p0 = performance.now();
           const probe = await fetch('/api/ping?bytes=65536', { cache: 'no-store' });
           if (probe.ok) {
             const buf = await probe.arrayBuffer();
             const sec = Math.max(0.005, (performance.now() - p0) / 1000);
-            measuredMbps = Number(((buf.byteLength * 8) / sec / 1_000_000).toFixed(2));
+            probeMbps = Number(((buf.byteLength * 8) / sec / 1_000_000).toFixed(2));
           }
         }
 
@@ -189,7 +200,12 @@ export function useAudioEngine(
           ...prev,
           pingMs: rtt,
           latencyMs: prev.trackStartMs ?? rtt,
-          speedMbps: measuredMbps ?? ctxInfo.speedMbps ?? prev.speedMbps,
+          speedMbps: pickNextSpeed(
+            probeMbps ?? ctxInfo.measuredMbps,
+            null,
+            prev.speedMbps,
+            ctxInfo.fallbackMbps
+          ),
           connectionType: ctxInfo.connectionType ?? prev.connectionType,
         }));
       } catch {
@@ -479,7 +495,12 @@ export function useAudioEngine(
         status: 'connecting',
         trackStartMs: null,
         latencyMs: prev.pingMs,
-        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        speedMbps: pickNextSpeed(
+          ctxInfo.measuredMbps,
+          null,
+          prev.speedMbps,
+          ctxInfo.fallbackMbps
+        ),
         connectionType: ctxInfo.connectionType ?? prev.connectionType,
         bufferedAheadSec: 0,
         bufferedPercent: 0,
@@ -507,7 +528,12 @@ export function useAudioEngine(
         ...prev,
         trackStartMs: prev.trackStartMs ?? startMs,
         latencyMs: prev.pingMs ?? prev.trackStartMs ?? startMs,
-        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        speedMbps: pickNextSpeed(
+          ctxInfo.measuredMbps,
+          null,
+          prev.speedMbps,
+          ctxInfo.fallbackMbps
+        ),
         connectionType: ctxInfo.connectionType ?? prev.connectionType,
         bufferedAheadSec: buf.bufferedAheadSec,
         bufferedPercent: buf.bufferedPercent,
@@ -535,7 +561,12 @@ export function useAudioEngine(
         errorMessage: null,
         trackStartMs: prev.trackStartMs ?? startMs,
         latencyMs: prev.pingMs ?? prev.trackStartMs ?? startMs,
-        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        speedMbps: pickNextSpeed(
+          ctxInfo.measuredMbps,
+          null,
+          prev.speedMbps,
+          ctxInfo.fallbackMbps
+        ),
         connectionType: ctxInfo.connectionType ?? prev.connectionType,
         bufferedAheadSec: buf.bufferedAheadSec,
         bufferedPercent: buf.bufferedPercent,
@@ -555,7 +586,12 @@ export function useAudioEngine(
       setNetworkStats((prev) => ({
         ...prev,
         status: audio.paused ? prev.status : nextStatus,
-        speedMbps: ctxInfo.speedMbps ?? prev.speedMbps,
+        speedMbps: pickNextSpeed(
+          ctxInfo.measuredMbps,
+          null,
+          prev.speedMbps,
+          ctxInfo.fallbackMbps
+        ),
         connectionType: ctxInfo.connectionType ?? prev.connectionType,
       }));
     };
@@ -587,7 +623,12 @@ export function useAudioEngine(
         ...prev,
         bufferedAheadSec: buf.bufferedAheadSec,
         bufferedPercent: buf.bufferedPercent,
-        speedMbps: ctxInfo.speedMbps ?? liveStreamMbps ?? prev.speedMbps,
+        speedMbps: pickNextSpeed(
+          ctxInfo.measuredMbps,
+          liveStreamMbps,
+          prev.speedMbps,
+          ctxInfo.fallbackMbps
+        ),
         connectionType: ctxInfo.connectionType ?? prev.connectionType,
       }));
     };
